@@ -1,0 +1,105 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, sign } from 'node:crypto';
+import { createApp } from '../src/app.mjs';
+import { memoryStore } from '../src/store.mjs';
+import { cognitoAuth } from '../src/auth.mjs';
+import * as rules from '../src/rules.mjs';
+
+const before = Date.parse('2027-01-05T12:00:00+05:30');
+const make = ({ environment = 'live', at = before } = {}) => {
+  const clock = { at }; const store = memoryStore(); const calls = [];
+  const app = createApp({ store, now: () => clock.at, config: { environment, region: 'x', clientId: 'c' },
+    auth: async (h) => ({ 'a': { email: 'a@x.in', admin: true }, 's': { email: 's@x.in', admin: true, superadmin: true }, 'u': { email: 'u@x.in', admin: false } })[h] ?? null,
+    media: { save: async (...a) => calls.push(a), remove: async (p) => calls.push(['remove', p]) },
+    people: { list: async () => [], invite: async (e) => calls.push(['invite', e]), remove: async (e) => calls.push(['gone', e]) },
+    testSite: environment === 'live' ? { get: async () => true, set: async (on) => calls.push(['test', on]) } : null });
+  const call = (route, body, who, ip = '1.1.1.1') => { const [method, path] = route.split(' '); return app({ method, path, headers: { authorization: who }, body: body && JSON.stringify(body), ip }); };
+  return { call, clock, calls, store };
+};
+const ask = { show: 'binodini-opera', name: 'রীতা', phone: '৯৮৭৬৫ ৪৩২১০', area: 'বানেশ্বরপুর' };
+
+test('public site starts with the 2027 programme', async () => {
+  const { body } = await make().call('GET /site');
+  assert.equal(body.shows.length, 7); assert.equal(body.visitors, 463); assert.deepEqual(body.years.map((y) => y.year), ['2027', '2026', '2025', '2024']);
+  assert.equal(body.shows[0].id, 'othocho-manush');
+});
+test('ticket request is saved, and private to admins', async () => {
+  const { call } = make(); assert.equal((await call('POST /requests', ask)).status, 200);
+  assert.equal((await call('GET /admin/requests')).status, 401); assert.equal((await call('GET /admin/requests', null, 'u')).status, 401);
+  const { body } = await call('GET /admin/requests', null, 'a'); assert.equal(body[0].phone, '9876543210'); assert.equal(body[0].status, 'new');
+  assert.ok(!JSON.stringify((await call('GET /site')).body).includes('9876543210'));
+});
+test('personal details expire, and admins editing them does not stop that', async () => {
+  const { call, store } = make(); await call('POST /requests', ask); await call('POST /offers', { kind: 'volunteer', name: 'ক', phone: '9876543210' });
+  const [q] = (await call('GET /admin/requests', null, 'a')).body; await call(`PUT /admin/requests/${q.id}`, { status: 'called', seat: 'B-12' }, 'a');
+  assert.equal((await store.list('REQUEST'))[0].ttl, Date.parse('2027-01-11T17:30:00+05:30') / 1000 + 182 * 86400); assert.ok((await store.list('OFFER'))[0].ttl > before / 1000);
+});
+test('requests stop at the start time, and when the switch is off', async () => {
+  const { call, clock } = make(); clock.at = Date.parse('2027-01-11T17:29:59+05:30'); assert.equal((await call('POST /requests', ask)).status, 200);
+  clock.at = Date.parse('2027-01-11T17:30:00+05:30'); assert.deepEqual((await call('POST /requests', ask)).body, { error: 'started' });
+  assert.equal((await call('POST /requests', { ...ask, show: 'panchajanya' })).status, 200);
+  await call('PUT /admin/settings', { requestsOpen: false }, 'a'); assert.deepEqual((await call('POST /requests', { ...ask, show: 'panchajanya' })).body, { error: 'closed' });
+});
+test('online booking cannot be switched on before it exists', async () => { assert.equal((await make().call('PUT /admin/settings', { bookingOpen: true }, 'a')).status, 400); });
+test('bad input is refused', async () => {
+  const { call } = make();
+  for (const p of ['123', '5876543210', '98765432101', '', null]) assert.equal((await call('POST /requests', { ...ask, phone: p })).status, 400);
+  assert.equal((await call('POST /requests', { ...ask, name: ' ' })).status, 400); assert.equal((await call('POST /requests', { ...ask, show: 'nope' })).status, 404);
+  assert.equal((await call('PUT /admin/pages/__proto__', {}, 'a')).status, 404); assert.equal((await call('PUT /admin/pages/constructor', {}, 'a')).status, 404);
+});
+test('one address cannot flood the form, others still can use it', async () => {
+  const { call } = make(); for (let i = 0; i < 40; i++) assert.equal((await call('POST /requests', ask)).status, 200);
+  assert.equal((await call('POST /requests', ask)).status, 429); assert.equal((await call('POST /requests', ask, null, '2.2.2.2')).status, 200);
+});
+test('hidden robot field saves nothing', async () => { const { call } = make(); await call('POST /requests', { ...ask, website: 'x' }); assert.equal((await call('GET /admin/requests', null, 'a')).body.length, 0); });
+test('test site shows nothing without an admin login', async () => {
+  const { call } = make({ environment: 'test' }); assert.equal((await call('GET /config')).status, 200);
+  for (const x of ['GET /site', 'POST /visit']) assert.equal((await call(x)).status, 401); assert.equal((await call('GET /site', null, 'a')).status, 200);
+});
+test('every admin route needs an admin', async () => {
+  const { call } = make();
+  for (const x of ['GET /admin/me', 'PUT /admin/settings', 'POST /admin/posts', 'PUT /admin/test-site', 'PUT /admin/pages/home', 'PUT /admin/years/2028', 'POST /admin/shows', 'PUT /admin/shows/a', 'DELETE /admin/shows/a', 'POST /admin/photos', 'DELETE /admin/photos/a', 'PUT /admin/team/new', 'POST /admin/team/a/up', 'DELETE /admin/team/a', 'POST /admin/upload', 'GET /admin/requests', 'GET /admin/offers', 'GET /admin/people', 'POST /admin/people', 'POST /admin/people/remove'])
+    for (const who of [undefined, 'u']) assert.equal((await call(x, x.startsWith('GET') ? null : {}, who)).status, 401, x);
+});
+test('only the super admin manages admins', async () => {
+  const { call, calls } = make(); assert.equal((await call('POST /admin/people', { email: 'n@x.in' }, 'a')).status, 403); assert.equal((await call('POST /admin/people', { email: 'N@x.in' }, 's')).status, 200);
+  assert.deepEqual(calls, [['invite', 'n@x.in']]); assert.equal((await call('POST /admin/people/remove', { email: 's@x.in' }, 's')).status, 400);
+});
+test('admin adds a year, a show, team, photo and page text', async () => {
+  const { call } = make(); const A = 'a';
+  assert.equal((await call('POST /admin/shows', { year: '2028', titleBn: 'ক', titleEn: 'New Play', startsAt: '2028-01-08T17:30' }, A)).status, 400);
+  await call('PUT /admin/years/2028', { aboutBn: 'নতুন' }, A);
+  const s = (await call('POST /admin/shows', { year: '2028', titleBn: 'ক', titleEn: 'New Play', startsAt: '2028-01-08T17:30', trailer: 'https://www.youtube.com/watch?v=abcdefghijk&t=3', prices: [{ type: 'kids', price: '50', seats: 10 }] }, A)).body;
+  assert.equal(s.id, 'new-play'); assert.equal(s.trailer, 'abcdefghijk'); assert.equal(s.prices[0].price, 50);
+  const post = (await call('POST /admin/posts', { nameBn: 'মঞ্চ', nameEn: 'Stage manager' }, A)).body.posts.at(-1);
+  const one = (await call('PUT /admin/team/new', { nameBn: 'ক', nameEn: 'K', post: 'president' }, A)).body; const two = (await call('PUT /admin/team/new', { nameBn: 'খ', nameEn: 'Kh', post: post.id }, A)).body;
+  await call('PUT /admin/pages/contact', { phone: '98', evil: 'x' }, A); await call('POST /admin/photos', { year: '2026', src: '/media/a.jpg', captionBn: 'ছবি' }, A);
+  const site = (await call('GET /site')).body; assert.equal(site.years[0].year, '2028'); assert.equal(site.pages.contact.phone, '98'); assert.ok(!('evil' in site.pages.contact)); assert.equal(site.photos.length, 1); assert.equal(site.team.length, 2);
+  assert.ok(one.id !== two.id);
+});
+test('team order can be changed', async () => {
+  const { call, clock } = make(); const add = async (n) => { clock.at += 1000; return (await call('PUT /admin/team/new', { nameBn: n, nameEn: n, post: 'member' }, 'a')).body.id; };
+  await add('A'); const b = await add('B'); await call(`POST /admin/team/${b}/up`, {}, 'a'); assert.deepEqual((await call('GET /site')).body.team.map((m) => m.nameEn), ['B', 'A']);
+});
+test('uploads must be photos', async () => {
+  const { call } = make(); assert.equal((await call('POST /admin/upload', { data: Buffer.from('<svg onload=alert(1)>'.repeat(20)).toString('base64') }, 'a')).status, 400);
+  assert.match((await call('POST /admin/upload', { data: Buffer.concat([Buffer.from([255, 216, 255]), Buffer.alloc(200)]).toString('base64') }, 'a')).body.src, /^\/media\/[\w-]+\.jpg$/);
+});
+test('seed never overwrites what admins saved', async () => {
+  const { call, store } = make(); await call('PUT /admin/pages/home', { venueEn: 'New place' }, 'a');
+  const again = createApp({ store, auth: async () => null, config: { environment: 'live' } }); assert.equal((await again({ method: 'GET', path: '/site' })).body.pages.home.venueEn, 'New place');
+});
+test('YouTube links and nothing else', () => {
+  for (const u of ['https://youtu.be/abcdefghijk?si=1', 'youtube.com/shorts/abcdefghijk', 'https://m.youtube.com/watch?app=x&v=abcdefghijk']) assert.equal(rules.youtube(u), 'abcdefghijk');
+  for (const u of ['https://evil.com/watch?v=abcdefghijk', 'javascript:alert(1)', 'https://youtube.com.evil.com/embed/abcdefghijk']) assert.throws(() => rules.youtube(u));
+});
+test('login tokens: only good ones pass', async () => {
+  const good = generateKeyPairSync('rsa', { modulusLength: 2048 }); const bad = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const jwk = { ...good.publicKey.export({ format: 'jwk' }), kid: 'k1' }; const now = 1.8e12;
+  const auth = cognitoAuth({ region: 'ap-south-1', poolId: 'p', clientId: 'c', fetchKeys: async () => [jwk], now: () => now });
+  const enc = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const token = (over = {}, key = good.privateKey, head = {}) => { const d = `${enc({ alg: 'RS256', kid: 'k1', ...head })}.${enc({ iss: 'https://cognito-idp.ap-south-1.amazonaws.com/p', aud: 'c', token_use: 'id', exp: now / 1000 + 60, email: 'a@x.in', 'cognito:groups': ['admin'], ...over })}`; return `Bearer ${d}.${sign('RSA-SHA256', Buffer.from(d), key).toString('base64url')}`; };
+  assert.equal((await auth(token())).admin, true); assert.equal((await auth(token({ 'cognito:groups': undefined }))).admin, false);
+  for (const t of [token({}, bad.privateKey), token({ exp: now / 1000 - 1 }), token({ aud: 'z' }), token({ iss: 'z' }), token({ token_use: 'access' }), token({}, undefined, { alg: 'none' }), 'Bearer a.b.c', '', undefined]) assert.equal(await auth(t), null);
+});

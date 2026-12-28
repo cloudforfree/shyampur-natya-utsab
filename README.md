@@ -1,0 +1,88 @@
+# Shyampur Natya Utsab website
+
+Bangla and English festival website with an admin area. Admins change all the content by filling in forms. Code changes are only for structure.
+
+| Folder | What it is |
+|---|---|
+| `site/` | The website and admin pages (plain HTML, CSS and JavaScript, no build step) |
+| `api/` | The server: ticket requests, admin forms, login checks |
+| `infra/bootstrap/` | One-time setup with Terraform from your computer: AWS roles, state bucket, GitHub environments |
+| `infra/main/` | Everything for one website; used twice, for test and for live |
+| `infra/domain/` | DNS zone for the domain, made only when the domain is switched on |
+| `dev/` | Try the site on your own computer, and the browser test |
+
+## First-time setup
+
+You need Terraform 1.11 or newer, the AWS CLI and the GitHub CLI (`gh`) on your computer.
+
+**1. AWS accounts and login.** Follow [docs/aws-accounts.md](docs/aws-accounts.md): a management account, a test account, a live account, and one sign-in for all of them.
+
+**2. Repository.** Create it in your organisation. On GitHub Free it must be public, because environments are not available in private repositories there. A private one needs GitHub Team. There are no passwords or personal details in this code.
+
+```
+gh auth login
+gh repo create YOUR-ORG/shyampur-natya-utsab --public
+```
+
+**3. Bootstrap.**
+
+```
+cd infra/bootstrap
+cp terraform.tfvars.example terraform.tfvars    # fill it in
+export GITHUB_TOKEN=$(gh auth token)            # PowerShell: $env:GITHUB_TOKEN = gh auth token
+terraform init
+terraform apply
+```
+
+This creates everything in this table, so there is nothing to type into GitHub by hand:
+
+| GitHub environment | Branch allowed to deploy | Variable | Secrets |
+|---|---|---|---|
+| `test` | `test` | `AWS_REGION` | `AWS_ACCOUNT_ID`, `OTHER_ACCOUNT_ID`, `SUPER_ADMIN_EMAIL` |
+| `live` | `master` | `AWS_REGION` | `AWS_ACCOUNT_ID`, `OTHER_ACCOUNT_ID`, `SUPER_ADMIN_EMAIL` |
+
+In each AWS account it creates one role (`snu-deploy-test` or `snu-deploy-live`) and one bucket for Terraform state. If you already have only one AWS account to use, put the same number in both places. Keep the `terraform.tfstate` file it leaves on your computer, or move it to the bucket with `backend.tf.example`.
+
+**4. First push.** Back in the main folder:
+
+```
+git init -b test && git add -A && git commit -m "First version"
+git remote add origin https://github.com/YOUR-ORG/shyampur-natya-utsab.git
+git push -u origin test
+```
+
+The Actions run shows the CloudFront link when it finishes, and the super admin gets an email with a first password. When you are happy with the test site, make it live with `git push origin test:master`.
+
+**5. Lock the branches.** Set `protect_branches = true` in `terraform.tfvars` and run `terraform apply` again. From then on every change needs a pull request that passes the checks.
+
+## Everyday work
+
+`feature branch` → pull request to `test` → try it on the test link → pull request from `test` to `master` → live.
+
+The test website shows nothing until an admin logs in, carries a red TEST SITE bar and is hidden from search engines. The live admin page can switch it off and on (this takes a few minutes).
+
+## Switching on the domain
+
+In GitHub, open Settings, Secrets and variables, Actions, Variables, and add two **repository** variables: `DOMAIN_NAME` (for example `example.in`) and `ENABLE_DOMAIN` = `true`. Both are needed. Then run Deploy on `master`.
+
+1. The first run makes the DNS zone and lists four nameservers in the run summary. The site stays on its CloudFront link.
+2. Copy any DNS records you still need, such as email (MX, TXT), into Route 53. Then change the nameservers in GoDaddy to those four. **From that moment the old website on the domain stops showing.**
+3. When the change has spread, run Deploy on `master` again. The domain and `www` now open the live site. The test site keeps its CloudFront link.
+
+Remove `ENABLE_DOMAIN` or set it to `false`, and the next deployment goes back to the CloudFront link.
+
+## Good to know
+
+- Email codes are used for a first login and for a forgotten password. A code at *every* login needs a sender address on your own domain (Amazon SES), so it can be added after the domain is on.
+- Cognito's built-in email sender has a small daily limit. That is fine for a few admins, not for public sign-ups.
+- Ticket requests are deleted about six months after the show, and offers of support after a year. The privacy policy says so: change both together.
+- The privacy policy and terms are first drafts. Have someone qualified read them.
+- Online booking, visitor accounts, likes and comments are not built yet.
+
+## On your computer
+
+```
+node dev/server.mjs            # http://localhost:8080, admin@example.com with any 10-character password
+npm test --prefix api          # server tests
+python3 dev/browser.py         # clicks through the whole site (needs: pip install playwright)
+```
