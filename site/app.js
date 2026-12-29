@@ -57,17 +57,15 @@ new ResizeObserver(() => fit(false)).observe($('#top')); document.fonts?.ready.t
 
 /* Icons: Simple Icons (CC0). They show only when an admin has saved the link. */
 const SOCIAL = { facebook: ['Facebook', '<path d="M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z"/>'], youtube: ['YouTube', '<path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>'] };
-const social = (big) => {
+const social = () => {
   const all = Object.entries(SOCIAL).filter(([k]) => app.data.settings.social?.[k]); if (!all.length) return '';
-  return html`<div class="social">${all.map(([k, [name, path]]) => html`<a class="${big ? 'btn line' : ''}" href="${app.data.settings.social[k]}" target="_blank" rel="noopener" ${big ? '' : raw(`aria-label="${name}"`)}>${raw(`<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${path}</svg>`)}${big && name}</a>`)}</div>`;
+  return html`<div class="social">${all.map(([k, [name, path]]) => html`<a href="${app.data.settings.social[k]}" target="_blank" rel="noopener" aria-label="${name}">${raw(`<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${path}</svg>`)}</a>`)}</div>`;
 };
 const footer = () => {
   // Each festival year has its own "Powered by". Until this year's is saved, the last one stays.
   const h = app.data?.years.find((y) => y.year <= current() && y.sponsorBn !== undefined);
-  $('#foot').innerHTML = html`${app.data && html`<nav class="tabs" aria-label="${t('আরও তথ্য', 'More information')}"><div>${[['/journey', t('আমাদের কথা', 'About us')], ['/contact', t('যোগাযোগ', 'Contact us')], ['/support', t('সহায়তা', 'Support')]].map(([to, l]) => html`<a href="${to}" ${isHere(to) ? raw('aria-current="page"') : ''}>${l}</a>`)}</div></nav>
+  $('#foot').innerHTML = html`${app.data && html`<nav class="tabs" aria-label="${t('আরও তথ্য', 'More information')}"><div>${[['/journey', t('আমাদের কথা', 'About us')], ['/contact', t('যোগাযোগ', 'Contact us')], ['/support', t('সহায়তা', 'Support')]].map(([to, l]) => html`<a href="${to}" ${isHere(to) ? raw('aria-current="page"') : ''}>${l}</a>`)}</div></nav>${social()}
   <div class="power">${say(h, 'sponsor') && html`<div class="who">${h.sponsorLogo && html`<img src="${h.sponsorLogo}" alt="">`}<div><div class="small dim">Powered by</div><div>${say(h, 'sponsor')}</div></div></div><div class="small dim">${say(h, 'sponsorAddress')}</div>`}
-  ${social()}
-  <div class="small dim">${t('এখন পর্যন্ত ওয়েবসাইট দেখেছেন: ', 'Visitors so far: ')}<b class="gold">${num(app.data.visitors)}</b>${t(' জন', '')}</div>
   <div class="row small"><a href="/privacy">${t('গোপনীয়তা নীতি', 'Privacy policy')}</a><a href="/terms">${t('শর্তাবলী', 'Terms and conditions')}</a></div><a class="small" href="${door()[0]}">${door()[1]}</a></div>`}`;
 };
 
@@ -205,7 +203,7 @@ const views = {
     const p = app.data.pages.contact; const venue = say(app.data.pages.home, 'venue'); const wa = (p.whatsapp ?? '').replace(/\D/g, '');
     const part = (h, b) => html`<div class="line-item"><div><h3>${h}</h3><div class="soft pre">${b}</div></div></div>`;
     return html`<div class="narrow stack"><div class="stack s"><h1>${t('যোগাযোগ', 'Contact us')}</h1><p class="soft">${t('টিকিট বা অনুষ্ঠান নিয়ে প্রশ্ন থাকলে আমাদের জানান।', 'Get in touch with any question about tickets or the programme.')}</p></div>
-    ${p.phone && html`<a class="btn" href="tel:${p.phone.replace(/[^\d+]/g, '')}">${t('ফোন করুন', 'Call us')}: ${p.phone}</a>`}${wa && html`<a class="btn line" href="https://wa.me/${wa.length === 10 ? `91${wa}` : wa}" target="_blank" rel="noopener">WhatsApp</a>`}${social(true)}
+    ${p.phone && html`<a class="btn" href="tel:${p.phone.replace(/[^\d+]/g, '')}">${t('ফোন করুন', 'Call us')}: ${p.phone}</a>`}${wa && html`<a class="btn line" href="https://wa.me/${wa.length === 10 ? `91${wa}` : wa}" target="_blank" rel="noopener">WhatsApp</a>`}
     <div>${say(p, 'hours') && part(t('কখন ফোন করবেন', 'Calling hours'), say(p, 'hours'))}${p.email && part(t('ইমেল', 'Email'), html`<a href="mailto:${p.email}">${p.email}</a>`)}
     ${part(t('উৎসবের মঞ্চ', 'Festival venue'), html`${venue}<br><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(app.data.pages.home.venueEn ?? venue)}" target="_blank" rel="noopener">${t('ম্যাপে দেখুন', 'See it on the map')}</a>`)}</div></div>`;
   },
