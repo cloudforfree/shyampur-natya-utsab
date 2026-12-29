@@ -1,0 +1,7 @@
+.build/
+.terraform/
+*.tfstate*
+node_modules/
+.DS_Store
+terraform.tfvars
+infra/bootstrap/backend.tf

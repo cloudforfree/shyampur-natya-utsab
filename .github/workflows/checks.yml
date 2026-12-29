@@ -1,0 +1,34 @@
+name: Checks
+on:
+  pull_request:
+    branches: [test, master]
+permissions:
+  contents: read
+jobs:
+  branch-rule:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Feature branches go to test, and test goes to master
+        env:
+          FROM: ${{ github.head_ref }}
+          TO: ${{ github.base_ref }}
+        run: |
+          if [ "$TO" = master ] && [ "$FROM" != test ]; then echo "::error::Merge into test first, then open a pull request from test to master."; exit 1; fi
+          if [ "$TO" = test ] && [ "$FROM" = master ]; then echo "::error::Open this from a feature branch."; exit 1; fi
+  code:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - run: npm test --prefix api
+      - run: pip install playwright && playwright install --with-deps chromium && python3 dev/browser.py
+  infrastructure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: "~1.13" }
+      - run: terraform -chdir=infra/main init -backend=false && terraform -chdir=infra/main validate
+      - run: terraform -chdir=infra/domain init -backend=false && terraform -chdir=infra/domain validate
+      - run: terraform -chdir=infra/bootstrap init -backend=false && terraform -chdir=infra/bootstrap validate
