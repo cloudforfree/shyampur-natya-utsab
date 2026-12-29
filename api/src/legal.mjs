@@ -7,7 +7,7 @@ export const privacy = {
 অ্যাকাউন্ট খোলা বাধ্যতামূলক নয়। খুললে আপনার নাম, ইমেল আর পাসওয়ার্ড লাগে। পাসওয়ার্ড আমরা দেখতে পাই না।
 
 ## কেন নিই
-টিকিট, আসন বা আপনার প্রস্তাব নিয়ে যোগাযোগ করতে, আর অ্যাকাউন্ট থাকলে আপনার অনুরোধ, লাইক ও মন্তব্য আপনাকে দেখাতে। আমরা আপনার তথ্য বিক্রি করি না, বিজ্ঞাপনের জন্যও ব্যবহার করি না।
+টিকিট বা আপনার প্রস্তাব নিয়ে ফোন, WhatsApp বা SMS-এ যোগাযোগ করতে, আর অ্যাকাউন্ট থাকলে আপনার অনুরোধ, লাইক ও মন্তব্য আপনাকে দেখাতে। আমরা আপনার তথ্য বিক্রি করি না, বিজ্ঞাপনের জন্যও ব্যবহার করি না।
 
 ## কারা দেখতে পান
 উৎসবের অ্যাডমিনরা, যাঁরা আপনাকে ফোন করবেন। টিকিটের অনুরোধ আয়োজকদের বেছে নেওয়া ইমেল ঠিকানাতেও যায়। তথ্য রাখা থাকে Amazon Web Services-এর মুম্বই অঞ্চলের সার্ভারে।
@@ -38,7 +38,7 @@ When you request a ticket: your name, phone number, area (if you give it) and th
 You do not need an account. If you make one, we ask for your name, email and a password. We cannot see your password.
 
 ## Why we collect it
-To contact you about your ticket, your seat or your offer and, if you have an account, to show you your requests, likes and comments. We do not sell your details or use them for advertising.
+To contact you by phone, WhatsApp or SMS about your ticket or your offer and, if you have an account, to show you your requests, likes and comments. We do not sell your details or use them for advertising.
 
 ## Who can see it
 The festival admins who will call you. Ticket requests also go to the email addresses chosen by the organisers. Your details are stored on Amazon Web Services servers in the Mumbai region.
@@ -66,19 +66,19 @@ To see, correct or delete your details, or to have your photo taken out of the g
 };
 export const terms = {
   bodyBn: `## টিকিটের অনুরোধ
-এই ওয়েবসাইটে অনুরোধ পাঠানো মানেই টিকিট নিশ্চিত হওয়া নয়। আয়োজকরা ফোন করে টিকিট ও আসন নম্বর জানালে তবেই টিকিট নিশ্চিত।
+এই ওয়েবসাইটে অনুরোধ পাঠানো মানেই টিকিট নিশ্চিত হওয়া নয়। আয়োজকরা যোগাযোগ করে টিকিট নিশ্চিত করলে তবেই টিকিট নিশ্চিত।
 
 ## দাম
 টিকিটের দাম প্রতিটি নাটকের পাতায় দেওয়া আছে। এ বছর এই ওয়েবসাইটে কোনো টাকা নেওয়া হয় না।
 
 ## আসন
-আসন নম্বর আয়োজকরা ঠিক করেন।
+কে কোথায় বসবেন, তা আয়োজকরা ঠিক করেন।
 
 ## কখন অনুরোধ বন্ধ হয়
 নাটক শুরু হওয়ার ১৫ মিনিট পরে সেই নাটকের অনুরোধ বন্ধ হয়ে যায়। আসন ভরে গেলে আয়োজকরা আগেও বন্ধ করতে পারেন।
 
-## টিকিট বাতিল
-এই ওয়েবসাইট থেকে টিকিট বাতিল করা যায় না। আসতে না পারলে যোগাযোগ পাতায় দেওয়া নম্বরে ফোন করুন।
+## আসতে না পারলে
+যোগাযোগ পাতায় দেওয়া নম্বরে ফোন করুন।
 
 ## অনুষ্ঠানে বদল
 নাটক, তারিখ, সময় বা স্থান বদলাতে পারে। বদল হলে এই ওয়েবসাইটে জানানো হবে।
@@ -95,19 +95,19 @@ export const terms = {
 ## শর্তের বদল
 এই শর্ত বদলালে নতুন লেখা এই পাতাতেই থাকবে। প্রশ্ন থাকলে যোগাযোগ পাতা দেখুন।`,
   bodyEn: `## Ticket requests
-Sending a request on this website does not confirm a ticket. Your ticket is confirmed only when the organisers phone you with your ticket and seat number.
+Sending a request on this website does not confirm a ticket. Your ticket is confirmed only when the organisers contact you and confirm it.
 
 ## Prices
 Ticket prices are shown on each play's page. This website does not take any payment this year.
 
 ## Seats
-The organisers assign seat numbers.
+The organisers decide where everyone sits.
 
 ## When requests close
 Requests for a play close 15 minutes after it starts. The organisers may close them earlier if seats run out.
 
-## Cancelling
-Tickets cannot be cancelled on this website. If you cannot come, phone the number on the Contact us page.
+## If you cannot come
+Please phone the number on the Contact us page.
 
 ## Changes to the programme
 Plays, dates, times or the venue may change. Changes will be announced on this website.
@@ -126,4 +126,4 @@ If these terms change, the new version will be on this page. If you have a quest
 };
 
 // Fingerprints of earlier drafts. A saved page that still matches is swapped for the new draft; one that an admin has edited is left alone.
-export const oldDrafts = {"privacy": {"bodyBn": ["5e541a819a852ad8", "03dd8276602cb1d2", "4d32cf51c87e35cf", "1f50af09b2f570f8", "346e7308634e8986"], "bodyEn": ["1b53ff7546e1fd08", "54b061edc86008f0", "cf7bb3336946cc54", "34ffa3552321df99", "ea8656ee8eefa2d2"]}, "terms": {"bodyBn": ["c18170718b7742d2", "2309af4d6d4a8f1f", "d08c599253da028c"], "bodyEn": ["9ce5e069a6147920", "b4bf5fabead51776", "310395b25a9fe62b"]}};
+export const oldDrafts = {"privacy": {"bodyBn": ["5e541a819a852ad8", "03dd8276602cb1d2", "4d32cf51c87e35cf", "1f50af09b2f570f8", "346e7308634e8986", "6505a76af13433b4"], "bodyEn": ["1b53ff7546e1fd08", "54b061edc86008f0", "cf7bb3336946cc54", "34ffa3552321df99", "ea8656ee8eefa2d2", "16cd283425b91d63"]}, "terms": {"bodyBn": ["c18170718b7742d2", "2309af4d6d4a8f1f", "d08c599253da028c", "9098017d1698a602"], "bodyEn": ["9ce5e069a6147920", "b4bf5fabead51776", "310395b25a9fe62b", "fef0266f5eedab6c"]}};

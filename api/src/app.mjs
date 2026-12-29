@@ -11,7 +11,7 @@ const slug = (s) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-'
  * The whole API as one function, with everything outside passed in, so it runs the same
  * on AWS, in tests and in the local preview.
  *   store  - see store.mjs          auth  - header => user | null
- *   media  - { save(key, bytes, type), remove(path) }
+ *   media  - { save(key, bytes, type), remove(path), place(key, type, size): address for one upload of exactly that }
  *   people - { list(), invite(email), remove(email) }
  *   notify - { list(): [{ email, state: 'on' | 'waiting', id }], add(email), confirm(token), remove(id), send(subject, text) }
  *   testSite - { get(), set(on) } | null (live only)
@@ -106,7 +106,7 @@ export const createApp = ({ store, auth, media, people, notify, testSite, config
 
 এবার কী করবেন
 ১. এই নম্বরে ফোন করে কথা বলুন।
-২. ওয়েবসাইটের অ্যাডমিন পাতায় "Requests and seats" খুলে আসন নম্বর লিখুন।
+২. ওয়েবসাইটের অ্যাডমিন পাতায় "Ticket requests" খুলে টিকিট নিশ্চিত করুন।
 
 এই ইমেলের উত্তর দিলে কেউ পাবেন না।
 শ্যামপুর নাট্য উৎসব`);
@@ -126,7 +126,7 @@ export const createApp = ({ store, auth, media, people, notify, testSite, config
       if (show.closed) throw new Bad('closed', 409);
       await limit(ip, 'form', 40);
       const at = new Date(now()).toISOString(); const id = `${at.replace(/\D/g, '')}-${randomUUID().slice(0, 8)}`;
-      await store.put({ pk: 'REQUEST', sk: id, id, at, ...item, show: show.id, status: 'new', seat: '', ...(user && { user: user.id }), ttl: Math.floor(Date.parse(show.startsAt) / 1000) + 182 * 86400 });
+      await store.put({ pk: 'REQUEST', sk: id, id, at, ...item, show: show.id, status: 'new', ...(user && { user: user.id }), ttl: Math.floor(Date.parse(show.startsAt) / 1000) + 182 * 86400 });
       await tell(show, item).catch((e) => console.error('ticket email failed', e.name)); // the request is saved either way
       return { ok: true };
     },
@@ -164,7 +164,7 @@ export const createApp = ({ store, auth, media, people, notify, testSite, config
       const [requests, likes, by] = await Promise.all([store.list('REQUEST'), store.list(`LIKE#${user.id}`), store.list(`BY#${user.id}`)]);
       const comments = (await Promise.all(by.map((b) => store.get('COMMENT', b.id)))).filter(Boolean);
       return { name: user.name, email: user.email, admin: user.admin, superadmin: !!user.superadmin, likes: likes.map((l) => l.sk),
-        requests: requests.filter((q) => q.user === user.id).reverse().map(({ id, at, show, name, phone, area, status, seat }) => ({ id, at, show, name, phone, area, status, seat: status === 'confirmed' ? seat : '' })),
+        requests: requests.filter((q) => q.user === user.id).reverse().map(({ id, at, show, name, phone, area, status }) => ({ id, at, show, name, phone, area, status })),
         comments: comments.reverse().map(({ id, at, on, text, status }) => ({ id, at, on, text, status })) };
     },
     'DELETE /my/comments/:id': async ({ id, user }) => {
@@ -229,18 +229,18 @@ export const createApp = ({ store, auth, media, people, notify, testSite, config
     'DELETE /admin/shows/:id': async ({ id }) => { await store.del('SHOW', r.id(id)); return { ok: true }; },
 
     'POST /admin/photos': async ({ body }) => {
-      const id = randomUUID(); const src = r.image(body.src); const video = r.youtube(body.video);
-      if (!src === !video) throw new Bad('Add a photo or a YouTube link');
-      const p = { id, year: r.year(body.year), src, video, captionBn: r.text(body.captionBn, 300, 'Description (Bangla)'), captionEn: r.text(body.captionEn, 300, 'Description (English)'), order: now() };
+      const id = randomUUID(); const src = r.image(body.src); const video = r.youtube(body.video); const file = r.videoFile(body.file); // src is the still picture of an uploaded video
+      if (video ? src || file : !src) throw new Bad('Add a photo, a video or a YouTube link');
+      const p = { id, year: r.year(body.year), src, video, ...(file && { file }), captionBn: r.text(body.captionBn, 2000, 'Description (Bangla)'), captionEn: r.text(body.captionEn, 2000, 'Description (English)'), order: now() };
       await store.put({ pk: 'PHOTO', sk: id, ...p }); return p;
     },
     'PUT /admin/photos/:id': async ({ id, body }) => {
       const p = await store.get('PHOTO', r.id(id)); if (!p) throw new Bad('Not found', 404);
-      p.captionBn = r.text(body.captionBn, 300, 'Description (Bangla)'); p.captionEn = r.text(body.captionEn, 300, 'Description (English)');
+      p.captionBn = r.text(body.captionBn, 2000, 'Description (Bangla)'); p.captionEn = r.text(body.captionEn, 2000, 'Description (English)');
       await store.put(p); return strip(p);
     },
     'DELETE /admin/photos/:id': async ({ id }) => {
-      const p = await store.get('PHOTO', r.id(id)); await store.del('PHOTO', id); if (p?.src?.startsWith('/media/')) await media.remove(p.src); return { ok: true };
+      const p = await store.get('PHOTO', r.id(id)); await store.del('PHOTO', id); for (const x of [p?.src, p?.file]) if (x?.startsWith('/media/')) await media.remove(x); return { ok: true };
     },
 
     'PUT /admin/team/:id': async ({ id, body }) => {
@@ -263,13 +263,19 @@ export const createApp = ({ store, auth, media, people, notify, testSite, config
       const key = `media/${randomUUID()}.jpg`; await media.save(key, bytes, 'image/jpeg'); return { src: `/${key}` };
     },
 
+    // A video is too big to come through here, so the browser gets a one-time address and sends it straight to the bucket.
+    'POST /admin/upload/video': async ({ body }) => {
+      const type = r.oneOf(body.type, ['video/mp4', 'video/webm'], 'Video type'); const size = r.int(body.size, r.MAX_VIDEO, 'Video size'); if (!size) throw new Bad('Video is empty');
+      const key = `media/${randomUUID()}.${type.slice(6)}`; return { file: `/${key}`, url: await media.place(key, type, size) };
+    },
+
     'GET /admin/requests': async () => (await store.list('REQUEST')).reverse().map(strip),
     'PUT /admin/requests/:id': async ({ id, body, user }) => {
       const q = await store.get('REQUEST', r.id(id)); if (!q) throw new Bad('Not found', 404);
       if (body.status !== undefined) q.status = r.oneOf(body.status, r.REQUEST_STATUS, 'Status');
-      if (body.seat !== undefined) q.seat = r.text(body.seat, 40, 'Seat number');
       q.by = user.email; await store.put(q); return strip(q);
     },
+    'DELETE /admin/requests/:id': async ({ id }) => { await store.del('REQUEST', r.id(id)); return { ok: true }; }, // someone phoned to say they are not coming
     'GET /admin/offers': async () => (await store.list('OFFER')).reverse().map(strip),
     'PUT /admin/offers/:id': async ({ id, body, user }) => {
       const o = await store.get('OFFER', r.id(id)); if (!o) throw new Bad('Not found', 404);

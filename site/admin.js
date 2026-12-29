@@ -1,8 +1,8 @@
-import { $, api, html, lang, raw, toast, started } from './lib.js';
+import { $, api, day, html, lang, raw, started, time, toast } from './lib.js';
 import { app, forget, go, postName, reload } from './app.js';
 
 let box; let me; let edit = {}; let tab;
-const TABS = [['overview', 'Overview'], ['programmes', 'Add Programmes'], ['gallery', 'Gallery'], ['team', 'Our team'], ['pages', 'Page text'], ['sponsor', 'Powered by'], ['requests', 'Requests and seats'], ['offers', 'Offers of support'], ['comments', 'Comments']];
+const TABS = [['overview', 'Overview'], ['programmes', 'Add Programmes'], ['gallery', 'Gallery'], ['team', 'Our team'], ['pages', 'Page text'], ['sponsor', 'Powered by'], ['requests', 'Ticket requests'], ['offers', 'Offers of support'], ['comments', 'Comments']];
 const sel = (on) => (on ? raw('selected') : '');
 const f = (label, name, value = '', more = '') => html`<label class="field"><span>${label}</span><input name="${name}" value="${value}" ${raw(more)}></label>`;
 const area = (label, name, value = '') => html`<label class="field"><span>${label}</span><textarea name="${name}" maxlength="4000">${value}</textarea></label>`;
@@ -16,6 +16,13 @@ const priceRow = (p = { type: 'general', price: '', seats: '' }) => html`<div cl
 const yearSelect = (years, y) => html`<label class="field"><span>Year</span><select data-pickyear>${years.map((x) => html`<option ${sel(x.year === y)}>${x.year}</option>`)}</select></label>`;
 const err = html`<p class="error" role="alert" hidden></p>`;
 
+/** What an organiser sends to a visitor, always in Bangla. It never mentions a seat number. */
+const message = (q) => {
+  const s = app.data.shows.find((x) => x.id === q.show); if (!s) return `নমস্কার ${q.name}। শ্যামপুর নাট্য উৎসব থেকে বলছি।`;
+  const now = lang.now; lang.now = 'bn'; const when = `${day(s.startsAt)}, ${time(s.startsAt)}`; lang.now = now;
+  const what = q.status === 'confirmed' ? `"${s.titleBn}" নাটকের জন্য আপনার টিকিট নিশ্চিত হয়েছে।` : `"${s.titleBn}" নাটকের টিকিটের জন্য আপনার অনুরোধ আমরা পেয়েছি। আয়োজকরা আপনার সঙ্গে যোগাযোগ করবেন।`;
+  return `নমস্কার ${q.name}।\n\n${what}\n\nকবে: ${when}\nকোথায়: ${s.venueBn || app.data.pages.home.venueBn}\n\nআসতে না পারলে দয়া করে ফোনে জানাবেন।\nশ্যামপুর নাট্য উৎসব`;
+};
 // AWS does not let anyone change its confirmation email, so this tells people what it is and what to press.
 const TELL = `নমস্কার। শ্যামপুর নাট্য উৎসবের টিকিটের অনুরোধ আপনার ইমেলে পাঠাতে চাই।
 
@@ -32,7 +39,7 @@ const views = {
       ${switchBox('checkComments', 'Check comments first', !!s.checkComments, s.checkComments ? 'On. A comment appears only after an admin approves it.' : 'Off. Comments appear at once, and admins can remove them. Comments with a link still wait for you.')}
       ${switchBox('bookingOpen', 'Online booking', false, 'Comes next season, with online payment.', true)}
       ${app.config.environment === 'test' ? html`<section class="card"><h2>Test site</h2><p class="soft">You are on the test site. Turn it off or on from the live site’s admin page.</p></section>` : testOn === undefined ? html`<section class="card"><h2>Test site</h2><p class="soft">Checking…</p></section>` : testOn === null ? html`<section class="card"><h2>Test site</h2><p class="soft">Not set up yet.</p></section>` : switchBox('testSite', 'Test site', testOn, testOn ? 'Running. Anyone with the link can open it.' : 'Off. Changes here take a few minutes to reach everyone.')}</div>
-      ${mail && html`<section class="stack s"><h2>Emails about ticket requests</h2><p class="soft">These people get an email with the name and phone number for every ticket request. Each must first press “Confirm subscription” in an email from AWS Notifications, within two days.</p><form class="row end" data-save="notify">${f('Email address', 'email', '', 'type="email" required')}<button class="btn">Add address</button>${err}</form><div>${mail.map((p) => html`<div class="item-row"><div class="grow"><b>${p.email}</b><div class="dim">${{ on: 'Receiving emails', waiting: 'Waiting for them to press Confirm in the email', stopped: 'Not receiving. The email was not confirmed in time, or was unsubscribed. Send it again.' }[p.state]}</div></div>${p.state !== 'on' && act('Send again', 'notifyAgain', p.email)}${act('Remove', 'notifyRemove', p.email)}</div>`)}${!mail.length && html`<p class="soft">Nobody yet. Requests still appear under Requests and seats.</p>`}</div>
+      ${mail && html`<section class="stack s"><h2>Emails about ticket requests</h2><p class="soft">These people get an email with the name and phone number for every ticket request. Each must first press “Confirm subscription” in an email from AWS Notifications, within two days.</p><form class="row end" data-save="notify">${f('Email address', 'email', '', 'type="email" required')}<button class="btn">Add address</button>${err}</form><div>${mail.map((p) => html`<div class="item-row"><div class="grow"><b>${p.email}</b><div class="dim">${{ on: 'Receiving emails', waiting: 'Waiting for them to press Confirm in the email', stopped: 'Not receiving. The email was not confirmed in time, or was unsubscribed. Send it again.' }[p.state]}</div></div>${p.state !== 'on' && act('Send again', 'notifyAgain', p.email)}${act('Remove', 'notifyRemove', p.email)}</div>`)}${!mail.length && html`<p class="soft">Nobody yet. Requests still appear under Ticket requests.</p>`}</div>
         ${mail.some((p) => p.state === 'waiting') && html`<div class="card stack s"><h3>Tell them what to press</h3><p class="soft">The confirmation email comes from AWS in English, and its words cannot be changed. Send this message to whoever is waiting.</p><p class="pre" lang="bn">${TELL}</p><div class="row"><a class="btn sm" href="https://wa.me/?text=${encodeURIComponent(TELL)}" target="_blank" rel="noopener">Send on WhatsApp</a>${act('Copy message', 'copyTell', '')}</div></div>`}
         ${mail.length > 0 && html`<details><summary>Emails stop by themselves?</summary><form class="stack s" data-save="notifyLink"><p class="soft">Some mail programs unsubscribe on their own. Press Send again, then do not open the link in the email. Copy it and paste it here.</p>${f('“Confirm subscription” link', 'link', '', 'required')}${err}<div><button class="btn sm">Confirm</button></div></form></details>`}</section>`}
       <section class="stack s"><h2>Admins</h2>${me.superadmin && html`<form class="row end" data-save="invite">${f('Invite by email', 'email', '', 'type="email" required')}<button class="btn">Invite admin</button>${err}</form>`}<div>${people.map((p) => html`<div class="item-row"><div class="grow"><b>${p.email}</b><div class="dim">${p.superadmin ? 'Super admin' : 'Admin'}${p.waiting ? ', invited, not signed in yet' : ''}</div></div>${me.superadmin && !p.superadmin && act('Remove', 'removeAdmin', p.email)}</div>`)}</div></section>`;
@@ -52,8 +59,8 @@ const views = {
   },
   gallery() {
     const years = held['/admin/years']; const y = years.find((x) => x.year === edit.year) ?? years[0]; edit.year = y.year; const list = app.data.photos.filter((p) => p.year === y.year);
-    return html`<h1>Gallery</h1><div class="row end">${yearSelect(years, y.year)}<label class="btn">Upload photos<input type="file" accept="image/*" multiple hidden data-gallery></label></div><form class="row end" data-save="video">${f('Add a YouTube video', 'video', '', 'placeholder="https://youtu.be/…" required')}<button class="btn line">Add video</button>${err}</form>
-      <div class="photos">${list.map((p) => html`<form class="card stack s" data-save="caption" data-id="${p.id}"><img src="${p.src || `https://i.ytimg.com/vi/${p.video}/hqdefault.jpg`}" alt="" loading="lazy">${f('Description (Bangla)', 'captionBn', p.captionBn)}${f('Description (English)', 'captionEn', p.captionEn)}${err}<div class="row"><button class="btn sm">Save</button>${act('Remove', 'removePhoto', p.id)}</div></form>`)}</div>${!list.length && html`<p class="soft">No photos for ${y.year} yet. The description of the year is under Add Programmes, Festival years.</p>`}`;
+    return html`<h1>Gallery</h1><div class="row end">${yearSelect(years, y.year)}<label class="btn">Upload photos<input type="file" accept="image/*" multiple hidden data-gallery></label><label class="btn">Upload a video<input type="file" accept="video/*" hidden data-film></label></div><p class="soft">A video file can be up to 200 MB, about two minutes from a phone. For anything longer, put it on YouTube and add the link: it plays better on slow connections.</p><form class="row end" data-save="video">${f('YouTube link', 'video', '', 'placeholder="https://youtu.be/…" required')}<button class="btn line">Add YouTube video</button>${err}</form>
+      <div class="photos edit">${list.map((p) => html`<form class="card stack s" data-save="caption" data-id="${p.id}">${p.file && html`<video class="film" controls playsinline preload="none" poster="${p.src}" src="${p.file}"></video>`}<img ${p.file ? raw('hidden') : ''} src="${p.src || `https://i.ytimg.com/vi/${p.video}/hqdefault.jpg`}" alt="" loading="lazy">${['Bn', 'En'].map((l) => html`<label class="field"><span>Description (${l === 'Bn' ? 'Bangla' : 'English'})</span><textarea name="caption${l}" rows="5" maxlength="2000">${p[`caption${l}`]}</textarea></label>`)}${err}<div class="row"><button class="btn sm">Save</button>${act('Remove', 'removePhoto', p.id)}</div></form>`)}</div>${!list.length && html`<p class="soft">No photos or videos for ${y.year} yet. The description of the year is under Add Programmes, Festival years.</p>`}`;
   },
   team() {
     const { team, settings: { posts } } = app.data; const m = team.find((x) => x.id === edit.member);
@@ -68,19 +75,19 @@ const views = {
       <form class="card stack" data-save="sponsor"><h2>${y.year}</h2><div class="row" style="align-items:flex-start">${photo('Choose logo', 'sponsorLogo', y.sponsorLogo, 500)}<div class="stack grow" style="flex-basis:300px">${pair('Name', 'sponsor', y)}${pair('Address', 'sponsorAddress', y)}</div></div><p class="soft">Leave the names empty and save to show no sponsor for ${y.year}.</p>${err}<div><button class="btn">Publish</button></div></form>`;
   },
   pages() {
-    const names = { contact: 'Contact us', support: 'Support', about: 'About us', vision: 'Vision', home: 'Home', privacy: 'Privacy policy', terms: 'Terms and conditions' }; const k = edit.page ?? 'contact'; const p = app.data.pages[k];
+    const names = { contact: 'Contact us', etiquette: 'Hall etiquette', support: 'Support', about: 'About us', vision: 'Vision', home: 'Home', privacy: 'Privacy policy', terms: 'Terms and conditions' }; const k = edit.page ?? 'contact'; const p = app.data.pages[k] ?? {};
     const form = { contact: () => html`<div class="row end">${f('Phone number', 'phone', p.phone)}${f('WhatsApp number', 'whatsapp', p.whatsapp)}${f('Email', 'email', p.email, 'type="email"')}</div>${pair('Calling hours', 'hours', p)}`,
       support: () => html`${pair('Sponsorship', 'sponsor', p, true)}${pair('Donations', 'donate', p, true)}${pair('Volunteering', 'volunteer', p, true)}`,
       about: () => html`${photo('Choose photo', 'image', p.image)}${pair('Our story', 'story', p, true)}<p class="soft">What happened in each year is under Add Programmes, Festival years.</p>`,
       vision: () => html`${photo('Choose photo', 'image', p.image)}${pair('Vision in one sentence', 'line', p)}${pair('More about it', 'more', p, true)}`,
-      ...Object.fromEntries(['privacy', 'terms'].map((x) => [x, () => html`<p class="soft">Start a line with ## to make it a heading.</p>${['Bn', 'En'].map((l) => html`<label class="field"><span>${l === 'Bn' ? 'Bangla' : 'English'}</span><textarea name="body${l}" rows="16" maxlength="20000">${p[`body${l}`]}</textarea></label>`)}`])),
+      ...Object.fromEntries(['privacy', 'terms', 'etiquette'].map((x) => [x, () => html`<p class="soft">${x === 'etiquette' ? 'Shown under Tickets, Hall etiquette. ' : ''}Start a line with ## to make it a heading.</p>${['Bn', 'En'].map((l) => html`<label class="field"><span>${l === 'Bn' ? 'Bangla' : 'English'}</span><textarea name="body${l}" rows="16" maxlength="20000">${p[`body${l}`]}</textarea></label>`)}`])),
       home: () => html`${pair('Usual venue', 'venue', p)}<p class="soft">The sponsor at the bottom of every page is under Powered by.</p>` }[k]();
     return html`<h1>Page text</h1><p class="soft">Pick a page, fill in the form and publish. No code change is needed. If one language is empty, visitors see the other.</p><div class="row">${Object.entries(names).map(([id, l]) => html`<button type="button" class="btn line sm" data-act="page" data-id="${id}" aria-pressed="${String(id === k)}">${l}</button>`)}</div><form class="card stack" data-save="page" data-id="${k}">${form}${err}<div><button class="btn">Publish</button></div></form>`;
   },
   requests() {
     const all = held['/admin/requests']; const name = (id) => app.data.shows.find((s) => s.id === id); const list = all.filter((q) => !edit.filter || q.show === edit.filter);
-    return html`<h1>Requests and seats</h1><p class="soft">Call people back and type in their seat number. To cancel a ticket, set its status to Cancelled.</p><div class="row end"><label class="field"><span>Show</span><select data-filter><option value="">All shows (${all.length})</option>${app.data.shows.filter((s) => all.some((q) => q.show === s.id)).map((s) => html`<option value="${s.id}" ${sel(s.id === edit.filter)}>${s.titleBn} (${all.filter((q) => q.show === s.id).length})</option>`)}</select></label>${act('Download list', 'csv', '')}</div>
-      <div>${list.map((q) => html`<div class="item-row"><div class="grow"><b>${q.name}</b><div><a href="tel:+91${q.phone}">${q.phone}</a></div><div class="dim">${q.area}</div></div><div class="grow">${name(q.show)?.titleBn ?? q.show}<div class="dim small">Sent ${when(q.at)}</div></div><label class="field" style="flex:0 1 150px"><span>Status</span><select data-status="${q.id}">${['new', 'called', 'confirmed', 'cancelled'].map((x) => html`<option value="${x}" ${sel(x === q.status)}>${x[0].toUpperCase() + x.slice(1)}</option>`)}</select></label><label class="field" style="flex:0 1 130px"><span>Seat number</span><input data-seat="${q.id}" value="${q.seat}" maxlength="40"></label></div>`)}${!list.length && html`<p class="soft">No requests yet.</p>`}</div>`;
+    return html`<h1>Ticket requests</h1><p class="soft">Call people back and set the status. WhatsApp and SMS open on your own phone or computer with a message ready to send. If someone phones to say they are not coming, press Remove.</p><div class="row end"><label class="field"><span>Show</span><select data-filter><option value="">All shows (${all.length})</option>${app.data.shows.filter((s) => all.some((q) => q.show === s.id)).map((s) => html`<option value="${s.id}" ${sel(s.id === edit.filter)}>${s.titleBn} (${all.filter((q) => q.show === s.id).length})</option>`)}</select></label>${act('Download list', 'csv', '')}</div>
+      <div>${list.map((q) => html`<div class="item-row"><div class="grow"><b>${q.name}</b><div><a href="tel:+91${q.phone}">${q.phone}</a></div><div class="dim">${q.area}</div></div><div class="grow">${name(q.show)?.titleBn ?? q.show}<div class="dim small">Sent ${when(q.at)}</div></div><label class="field" style="flex:0 1 150px"><span>Status</span><select data-status="${q.id}">${['new', 'called', 'confirmed'].map((x) => html`<option value="${x}" ${sel(x === q.status)}>${x[0].toUpperCase() + x.slice(1)}</option>`)}</select></label><div class="row"><a class="btn line sm" href="https://wa.me/91${q.phone}?text=${encodeURIComponent(message(q))}" target="_blank" rel="noopener">WhatsApp</a><a class="btn line sm" href="sms:+91${q.phone}?&body=${encodeURIComponent(message(q))}">SMS</a>${act('Remove', 'removeRequest', q.id)}</div></div>`)}${!list.length && html`<p class="soft">No requests yet.</p>`}</div>`;
   },
   offers() {
     const all = held['/admin/offers']; const kinds = { sponsor: 'Sponsor', donate: 'Donation', volunteer: 'Volunteer' };
@@ -125,10 +132,32 @@ export const openAdmin = async (el, name) => {
 const saved = async (text = 'Saved') => { await Promise.all([reload(), loadAll(needs())]); await draw(); toast(text); };
 
 // Photos are made smaller here first: quicker on a phone, and hidden location data is dropped.
+const sendJpeg = async (c) => (await api('POST', '/admin/upload', { data: c.toDataURL('image/jpeg', 0.85).split(',')[1] })).src;
+/** The first clear picture of a video, for its cover. Fails if this browser cannot play the video. */
+const cover = async (file) => {
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; const url = URL.createObjectURL(file);
+  const until = (name) => new Promise((ok, no) => { v.addEventListener(name, ok, { once: true }); v.addEventListener('error', no, { once: true }); setTimeout(no, 20000); });
+  try {
+    const ready = until('loadeddata'); v.src = url; v.load(); await ready; const there = until('seeked'); v.currentTime = Math.min(1, (Number.isFinite(v.duration) ? v.duration : 2) / 2); await there;
+    if (!v.videoWidth) throw new Error('no picture'); const k = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight)); const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); return c;
+  } catch { throw new Error('This video cannot be played in a browser. Please put it on YouTube and add the link.'); } finally { URL.revokeObjectURL(url); }
+};
+const uploadVideo = async (file) => {
+  if (file.size > 200 * 1024 * 1024) throw new Error('That video is over 200 MB. Please put it on YouTube and add the link.');
+  // iPhones can save in a format (HEVC) that many Android phones cannot play. Its name is in the first or the last part of the file.
+  const part = async (b) => new TextDecoder('latin1').decode(await b.arrayBuffer()); if (/hvc1|hev1/.test(await part(file.slice(0, 2e6)) + await part(file.slice(-6e6)))) throw new Error('This iPhone video format does not play on many phones. Please put it on YouTube and add the link.');
+  toast('Preparing the video…'); const still = await cover(file); const type = file.type === 'video/webm' ? 'video/webm' : 'video/mp4';
+  const { url, file: path } = await api('POST', '/admin/upload/video', { type, size: file.size });
+  await new Promise((ok, no) => {
+    const x = new XMLHttpRequest(); x.open('PUT', url); x.setRequestHeader('content-type', type); x.upload.onprogress = (e) => toast(`Uploading video, ${Math.round((e.loaded / e.total) * 100)}%. Please keep this page open.`);
+    x.onload = () => (x.status === 200 ? ok() : no(new Error('The video did not upload. Please try again.'))); x.onerror = () => no(new Error('The connection broke. Please try again.')); x.send(file);
+  });
+  return { file: path, src: await sendJpeg(still) };
+};
 const upload = async (file, max) => {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => { throw new Error('That file is not a photo this phone can open.'); }); const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
-  return (await api('POST', '/admin/upload', { data: c.toDataURL('image/jpeg', 0.85).split(',')[1] })).src;
+  return sendJpeg(c);
 };
 const sayError = (e) => (e.status === 401 ? 'Please log in again.' : e.message === 'server' ? 'Something went wrong. Please try again.' : e.message);
 const guard = (fn, form) => async (...a) => { try { await fn(...a); } catch (e) { const p = form && $('.error', form); if (p) { p.textContent = sayError(e); p.hidden = false; p.scrollIntoView({ block: 'nearest' }); } else toast(sayError(e)); } };
@@ -163,10 +192,11 @@ const ACT = {
   addPrice: async () => { $('[data-prices]').insertAdjacentHTML('beforeend', priceRow()); touched = true; }, dropPrice: async (_, b) => { b.closest('[data-price]').remove(); touched = true; },
   up: async (id) => { await api('POST', `/admin/team/${id}/up`, {}); await saved('Moved'); }, page: async (id) => { edit.page = id; await draw(); },
   approve: async (id) => { await api('PUT', `/admin/comments/${id}`, { status: 'approved' }); await saved('Approved'); }, hide: async (id) => { await api('PUT', `/admin/comments/${id}`, { status: 'hidden' }); await saved('Hidden'); }, dropComment: async (id) => { if (sure('this comment')) { await api('DELETE', `/admin/comments/${id}`); await saved('Removed'); } },
+  removeRequest: async (id) => { if (sure('this request')) { await api('DELETE', `/admin/requests/${id}`); await saved('Removed'); } },
   called: async (id) => { await api('PUT', `/admin/offers/${id}`, { status: 'called' }); await load('/admin/offers'); await draw(); },
   csv: async () => {
     const cell = (v) => `"${String(v ?? '').replace(/^(?=[=+\-@\t])/, "'").replace(/"/g, '""')}"`; const rows = held['/admin/requests'].filter((q) => !edit.filter || q.show === edit.filter);
-    const text = [['Show', 'Name', 'Phone', 'Area', 'Status', 'Seat', 'Sent'], ...rows.map((q) => [app.data.shows.find((s) => s.id === q.show)?.titleBn ?? q.show, q.name, q.phone, q.area, q.status, q.seat, when(q.at)])].map((r) => r.map(cell).join(',')).join('\r\n');
+    const text = [['Show', 'Name', 'Phone', 'Area', 'Status', 'Sent'], ...rows.map((q) => [app.data.shows.find((s) => s.id === q.show)?.titleBn ?? q.show, q.name, q.phone, q.area, q.status, when(q.at)])].map((r) => r.map(cell).join(',')).join('\r\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff', text], { type: 'text/csv' })); a.download = 'ticket-requests.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   },
 };
@@ -182,7 +212,8 @@ document.addEventListener('change', (e) => {
   if ('pickyear' in d) { edit = { year: el.value }; guard(draw)(); }
   if (d.k === 'type') $('[data-newcat]', el.closest('[data-price]')).hidden = el.value !== 'new';
   if ('filter' in d) { edit.filter = el.value; guard(draw)(); }
-  if (d.status || d.seat) guard(async () => { await api('PUT', `/admin/requests/${d.status ?? d.seat}`, d.status ? { status: el.value } : { seat: el.value }); toast('Saved'); await load('/admin/requests'); })();
+  if (d.status) guard(async () => { await api('PUT', `/admin/requests/${d.status}`, { status: el.value }); toast('Saved'); await load('/admin/requests'); if (tab === 'requests') await draw(); })();
   if ('width' in d && el.files[0]) guard(async () => { toast('Uploading…'); const src = await upload(el.files[0], Number(d.width)); const p = el.closest('[data-photo]'); $('input[type=hidden]', p).value = src; const i = $('img', p); i.src = src; i.hidden = false; toast('Photo ready. Now save the form.'); })();
+  if ('film' in d && el.files[0]) guard(async () => { const { year } = edit; const v = await uploadVideo(el.files[0]); await api('POST', '/admin/photos', { year, ...v }); await saved('Video added'); })();
   if ('gallery' in d) guard(async () => { const files = [...el.files]; for (const [i, file] of files.entries()) { toast(`Uploading ${i + 1} of ${files.length}…`); await api('POST', '/admin/photos', { year: edit.year, src: await upload(file, 1600) }); } await saved('Photos added'); })();
 });

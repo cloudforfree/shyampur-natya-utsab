@@ -26,12 +26,13 @@ const brand = () => t('শ্যামপুর নাট্য উৎসব', '
 
 /* ---- menu: on a phone Home, Archive, Tickets; on wider screens whatever fits; the rest goes in the ☰ ---- */
 const MENU = () => [
-  { to: '/', label: t('হোম', 'Home') }, { to: '/archive', label: t('নাট্যপঞ্জি', 'Archive'), years: true }, { to: '/tickets', label: t('টিকিট', 'Tickets') },
+  { to: '/', label: t('হোম', 'Home') }, { to: '/archive', label: t('নাট্যপঞ্জি', 'Archive'), years: true }, { to: '/tickets', label: t('টিকিট', 'Tickets'), links: [['/tickets', t('টিকিট বুক করুন', 'Book ticket')], ['/etiquette', t('হলের নিয়ম', 'Hall etiquette')]] },
   { to: '/gallery', label: t('গ্যালারি', 'Gallery'), years: true }, { to: '/journey', label: t('পথচলা', 'Journey') }, { to: '/vision', label: t('ভাবনা', 'Vision') },
   { to: '/team', label: t('আমাদের দল', 'Our team') }, { to: '/support', label: t('সহায়তা', 'Support') }, { to: '/contact', label: t('যোগাযোগ', 'Contact us') }];
 const isHere = (to) => (to === '/' ? location.pathname === '/' : location.pathname.startsWith(to));
-const item = (m, i) => html`<div class="item">${m.years
-  ? html`<button class="pill ${isHere(m.to) && 'here'}" data-open="${i}" aria-expanded="false">${m.label}${arrow}</button><div class="drop" hidden>${app.data.years.map((y) => html`<a href="${m.to}/${y.year}" ${location.pathname === `${m.to}/${y.year}` ? raw('aria-current="page"') : ''}>${num(y.year)}</a>`)}</div>`
+const under = (m) => m.links ?? (m.years && app.data.years.map((y) => [`${m.to}/${y.year}`, num(y.year)]));
+const item = (m, i) => html`<div class="item">${under(m)
+  ? html`<button class="pill ${(isHere(m.to) || m.links?.some(([to]) => isHere(to))) && 'here'}" data-open="${i}" aria-expanded="false">${m.label}${arrow}</button><div class="drop" hidden>${under(m).map(([to, l]) => html`<a href="${to}" ${location.pathname === to ? raw('aria-current="page"') : ''}>${l}</a>`)}</div>`
   : html`<a class="pill ${isHere(m.to) && 'here'}" href="${m.to}" ${isHere(m.to) ? raw('aria-current="page"') : ''}>${m.label}</a>`}</div>`;
 
 const header = () => {
@@ -70,11 +71,16 @@ const canAsk = (s) => !s.closed && !started(s);
 const canAskNow = () => app.data.shows.filter((s) => app.data.years.some((y) => y.year === s.year) && canAsk(s));
 const askButton = (s, cls) => canAsk(s) && html`<button class="btn ${cls}" data-askfor="${s.id}" aria-label="${t('টিকিট নিতে আগ্রহী', 'Request tickets')}: ${say(s, 'title')}">${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</button>`;
 const card = (s) => html`<div class="show"><a href="/show/${s.id}">${poster(s)}<span class="t"><b>${say(s, 'title')}</b><span class="dim">${say(s, 'group')}</span><span class="gold">${time(s.startsAt)}</span></span></a>${askButton(s, 'sm')}</div>`;
+const short = (p) => say(p, 'caption').slice(0, 120);
+const film = (p) => html`<video class="film" controls playsinline preload="none" poster="${p.src}" src="${p.file}" aria-label="${short(p) || t('উৎসবের ভিডিও', 'Festival video')}"></video>`;
 const video = (id, title, cover) => html`<button class="video" data-video="${id}" aria-label="${t('ভিডিও চালান', 'Play video')}: ${title}"><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy" data-cover="${cover ?? ''}">${play}</button>`;
 const byDay = (shows) => Object.entries(Object.groupBy ? Object.groupBy(shows, (s) => s.startsAt.slice(0, 10)) : shows.reduce((o, s) => ({ ...o, [s.startsAt.slice(0, 10)]: [...(o[s.startsAt.slice(0, 10)] ?? []), s] }), {}));
 const paras = (s) => s && html`<p class="soft pre">${s}</p>`;
 const typeName = (id) => { const f = id.match(/^family-(\d)-(\d)$/); return f ? `${t('ফ্যামিলি', 'Family')} ${num(`${f[1]}+${f[2]}`)}` : TYPES()[id] ?? say(app.data.settings.categories?.find((c) => c.id === id), 'name'); };
 const TYPES = () => ({ general: t('সাধারণ', 'General'), adult: t('প্রাপ্তবয়স্ক', 'Adult'), kids: t('ছোটরা', 'Kids'), senior: t('প্রবীণ নাগরিক', 'Senior'), family: t('ফ্যামিলি', 'Family'), student: t('ছাত্র-ছাত্রী', 'Student'), guardian: t('অভিভাবক', 'Guardian') });
+// Text in which a line that starts with ## is a heading.
+const long = (text) => text.split(/\n+(?=## )/).map((part) => { const m = part.match(/^## (.*)\n?([\s\S]*)$/); return m ? html`<section class="stack s"><h2>${m[1]}</h2>${paras(m[2].trim())}</section>` : paras(part); });
+const hasRules = () => !!say(app.data.pages.etiquette, 'body');
 const venueOf = (s) => say(s, 'venue') || say(app.data.pages.home, 'venue');
 // The newest festival year that has a drama in it: "this year" moves on by itself when next year's first drama is added.
 const current = () => app.data.years.find((y) => app.data.shows.some((s) => s.year === y.year))?.year ?? app.data.years[0]?.year;
@@ -144,9 +150,10 @@ const views = {
   tickets() {
     const open = canAskNow();
     if (!open.length) return html`<div class="narrow stack"><h1>${formError('all-closed')}</h1><p class="soft">${t('আবার শুরু হলে এই পাতাতেই জানানো হবে।', 'We will announce it here when they open again.')}</p><a class="btn" href="/">${t('এ বছরের অনুষ্ঠান দেখুন', 'See this year’s programme')}</a></div>`;
-    return html`<div class="narrow stack"><div class="stack s"><h1>${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</h1><p class="soft">${t('আগ্রহ জানান, আয়োজকরা আপনাকে ফোন করবেন। অ্যাকাউন্ট ছাড়াও পারবেন; লগইন করলে নিজের অনুরোধ ও আসন নম্বর দেখতে পাবেন।', 'Tell us you are interested and the organisers will call you. You do not need an account, but if you log in you can see your requests and seat numbers.')}</p></div>
-    ${requestForm(field(t('কোন নাটক দেখবেন?', 'Which play?'), html`<select name="show">${open.map((s) => html`<option value="${s.id}">${say(s, 'title')}, ${day(s.startsAt)}, ${time(s.startsAt)}</option>`)}</select>`))}</div>`;
+    return html`<div class="narrow stack"><div class="stack s"><h1>${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</h1><p class="soft">${t('আগ্রহ জানান, আয়োজকরা আপনাকে ফোন করবেন। অ্যাকাউন্ট ছাড়াও পারবেন; লগইন করলে নিজের অনুরোধ দেখতে পাবেন।', 'Tell us you are interested and the organisers will call you. You do not need an account, but if you log in you can see your requests.')}</p></div>
+    ${requestForm(field(t('কোন নাটক দেখবেন?', 'Which play?'), html`<select name="show">${open.map((s) => html`<option value="${s.id}">${say(s, 'title')}, ${day(s.startsAt)}, ${time(s.startsAt)}</option>`)}</select>`))}${hasRules() && html`<p><a href="/etiquette">${t('আসার আগে হলের নিয়ম পড়ে নিন', 'Please read the hall etiquette before you come')}</a></p>`}</div>`;
   },
+  etiquette() { const p = app.data.pages.etiquette; return html`<div class="wide stack"><h1>${t('হলের নিয়ম', 'Hall etiquette')}</h1>${hasRules() ? long(say(p, 'body')) : soon()}</div>`; },
   archive(y) {
     const year = pickYear(y, current()); if (!year) return soon(); const list = app.data.shows.filter((s) => s.year === year.year);
     return html`<div class="wide stack"><div class="stack s"><h1>${t('নাট্যপঞ্জি', 'Festival archive')}</h1><p class="soft">${t('প্রতি বছরের উৎসবে কী কী নাটক হয়েছে, এক জায়গায়।', 'Every play from every festival year, in one place.')}</p></div>${yearPicker('/archive', year.year)}<h2>${t('উৎসব', 'Festival')} ${num(year.year)}</h2>
@@ -154,12 +161,12 @@ const views = {
   },
   photo(id) {
     const p = app.data.photos.find((x) => x.id === id); if (!p) return views.missing();
-    return html`<div class="wide stack"><a href="/gallery/${p.year}">← ${t('গ্যালারি', 'Gallery')} ${num(p.year)}</a><h1>${say(p, 'caption') || `${t('উৎসব', 'Festival')} ${num(p.year)}`}</h1>${p.video ? video(p.video, say(p, 'caption')) : html`<img class="poster" src="${p.src}" alt="${say(p, 'caption')}">`}${talk(`photo-${p.id}`)}</div>`;
+    return html`<div class="wide stack"><a href="/gallery/${p.year}">← ${t('গ্যালারি', 'Gallery')} ${num(p.year)}</a><h1>${t('উৎসব', 'Festival')} ${num(p.year)}</h1>${p.video ? video(p.video, short(p)) : p.file ? film(p) : html`<img class="poster" src="${p.src}" alt="${short(p)}">`}${say(p, 'caption') && html`<p class="pre soft">${say(p, 'caption')}</p>`}${talk(`photo-${p.id}`)}</div>`;
   },
   gallery(y) {
     const { photos, years } = app.data; const year = pickYear(y, years.find((x) => photos.some((p) => p.year === x.year))?.year); if (!year) return soon(); const list = photos.filter((p) => p.year === year.year);
     return html`<div class="stack"><div class="stack s"><h1>${t('গ্যালারি', 'Gallery')}</h1><p class="soft">${t('মঞ্চ, মহড়া আর দর্শকের মুহূর্ত, বছর ধরে সাজানো।', 'Moments from the stage, rehearsals and audience, year by year.')}</p></div><div class="narrow" style="margin:0">${yearPicker('/gallery', year.year)}</div><h2>${t('উৎসব', 'Festival')} ${num(year.year)}</h2>${paras(say(year, 'about'))}
-    ${list.length ? html`<div class="photos">${list.map((p) => html`<figure>${p.video ? video(p.video, say(p, 'caption')) : html`<a href="/photo/${p.id}"><img src="${p.src}" alt="${say(p, 'caption') || t('উৎসবের ছবি', 'Festival photo')}" loading="lazy"></a>`}${say(p, 'caption') && html`<figcaption>${say(p, 'caption')}</figcaption>`}<div class="row under">${likeButton(`photo-${p.id}`)}<a href="/photo/${p.id}">${t('মন্তব্য', 'Comments')} (${num(app.data.likes[`photo-${p.id}`]?.comments ?? 0)})</a></div></figure>`)}</div>` : soon()}</div>`;
+    ${list.length ? html`<div class="photos">${list.map((p) => html`<figure>${p.video ? video(p.video, short(p)) : p.file ? film(p) : html`<a href="/photo/${p.id}"><img src="${p.src}" alt="${short(p) || t('উৎসবের ছবি', 'Festival photo')}" loading="lazy"></a>`}${say(p, 'caption') && html`<figcaption>${say(p, 'caption')}</figcaption>`}<div class="row under">${likeButton(`photo-${p.id}`)}<a href="/photo/${p.id}">${t('মন্তব্য', 'Comments')} (${num(app.data.likes[`photo-${p.id}`]?.comments ?? 0)})</a></div></figure>`)}</div>` : soon()}</div>`;
   },
   journey() {
     const p = app.data.pages.about; const years = [...app.data.years].reverse().filter((y) => say(y, 'about') || app.data.shows.some((s) => s.year === y.year));
@@ -187,8 +194,7 @@ const views = {
   },
   legal(k) {
     const [bn, en] = { privacy: ['গোপনীয়তা নীতি', 'Privacy policy'], terms: ['শর্তাবলী', 'Terms and conditions'] }[k]; document.title = `${t(bn, en)} | ${brand()}`;
-    // A line that starts with ## is a heading.
-    return html`<div class="wide stack"><h1>${t(bn, en)}</h1>${say(app.data.pages[k], 'body').split(/\n+(?=## )/).map((part) => { const m = part.match(/^## (.*)\n?([\s\S]*)$/); return m ? html`<section class="stack s"><h2>${m[1]}</h2>${paras(m[2].trim())}</section>` : paras(part); })}</div>`;
+    return html`<div class="wide stack"><h1>${t(bn, en)}</h1>${long(say(app.data.pages[k], 'body'))}</div>`;
   },
   login() {
     return html`<div class="narrow stack"><h1>${t('লগইন', 'Log in')}</h1>${tabs('login')}<form class="card stack" data-form="login">${field(t('ইমেল', 'Email'), html`<input name="email" type="email" required autocomplete="username">`)}<div class="field" data-step="password">${field(t('পাসওয়ার্ড', 'Password'), html`<input name="password" type="password" autocomplete="current-password">`)}</div>
@@ -203,9 +209,9 @@ const views = {
   account() {
     const { me } = app; const title = (id) => say(app.data.shows.find((s) => s.id === id), 'title') || t('নাটক', 'Play');
     const about = (on) => { const [, k, id] = on.match(/^(show|photo|year)-(.*)$/); return k === 'show' ? [`/show/${id}`, title(id)] : k === 'year' ? [`/archive/${id}`, `${t('উৎসব', 'Festival')} ${num(id)}`] : [`/photo/${id}`, t('গ্যালারির ছবি', 'Gallery photo')]; };
-    const ask = { new: t('অপেক্ষায়, আয়োজকরা ফোন করবেন', 'Waiting for the organisers to call'), called: t('ফোন করা হয়েছে', 'Called'), confirmed: t('নিশ্চিত', 'Confirmed'), cancelled: t('বাতিল', 'Cancelled') }; const note = { new: t('অনুমোদনের অপেক্ষায়', 'Waiting for approval'), approved: t('সবাই দেখতে পাচ্ছেন', 'Everyone can see it'), hidden: t('দেখানো হচ্ছে না', 'Not shown') };
+    const ask = { new: t('অপেক্ষায়, আয়োজকরা ফোন করবেন', 'Waiting for the organisers to call'), called: t('ফোন করা হয়েছে', 'Called'), confirmed: t('নিশ্চিত', 'Confirmed')}; const note = { new: t('অনুমোদনের অপেক্ষায়', 'Waiting for approval'), approved: t('সবাই দেখতে পাচ্ছেন', 'Everyone can see it'), hidden: t('দেখানো হচ্ছে না', 'Not shown') };
     return html`<div class="wide stack l"><div class="row between"><div><h1>${t('আমার অ্যাকাউন্ট', 'My account')}</h1><p class="soft">${me.name && html`${me.name}, `}${me.email}</p></div><div class="row">${me.admin && html`<a class="btn sm" href="/admin">${t('অ্যাডমিন পাতা', 'Admin area')}</a>`}<button class="btn line sm" data-out>${t('লগ আউট', 'Log out')}</button></div></div>
-    <section class="stack"><h2>${t('আমার টিকিটের অনুরোধ', 'My ticket requests')}</h2><div>${me.requests.map((q) => html`<div class="item-row"><div class="grow"><a href="/show/${q.show}"><b>${title(q.show)}</b></a><div class="dim">${q.name}, ${num(q.phone)}</div></div><div>${ask[q.status]}${q.seat && html`<br><b class="gold">${t('আসন', 'Seat')} ${q.seat}</b>`}</div></div>`)}${!me.requests.length && html`<p class="soft">${t('এখনও কোনো অনুরোধ নেই।', 'No requests yet.')}</p>`}</div>${canAskNow().length > 0 && html`<div><a class="btn" href="/tickets">${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</a></div>`}</section>
+    <section class="stack"><h2>${t('আমার টিকিটের অনুরোধ', 'My ticket requests')}</h2><div>${me.requests.map((q) => html`<div class="item-row"><div class="grow"><a href="/show/${q.show}"><b>${title(q.show)}</b></a><div class="dim">${q.name}, ${num(q.phone)}</div></div><div>${ask[q.status]}</div></div>`)}${!me.requests.length && html`<p class="soft">${t('এখনও কোনো অনুরোধ নেই।', 'No requests yet.')}</p>`}</div>${canAskNow().length > 0 && html`<div><a class="btn" href="/tickets">${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</a></div>`}</section>
     <section class="stack"><h2>${t('আমার মন্তব্য', 'My comments')}</h2><div>${me.comments.map((c) => html`<div class="item-row"><div class="grow"><a href="${about(c.on)[0]}">${about(c.on)[1]}</a><p class="pre">${c.text}</p><div class="dim small">${note[c.status]}</div></div><button class="btn line sm" data-drop="${c.id}">${t('মুছুন', 'Delete')}</button></div>`)}${!me.comments.length && html`<p class="soft">${t('এখনও কোনো মন্তব্য নেই।', 'No comments yet.')}</p>`}</div></section></div>`;
   },
   missing: () => html`<div class="narrow stack"><h1>${t('পাতাটি পাওয়া গেল না', 'Page not found')}</h1><a class="btn" href="/">${t('হোমে ফিরুন', 'Go home')}</a></div>`,
@@ -223,7 +229,7 @@ export const render = async ({ keepScroll = false } = {}) => {
   if (['login', 'signup'].includes(name) && app.me) return go(door()[0], true);
   if (name === 'account') await reloadMe();
   if (name === 'account' && !app.me) return go('/login', true);
-  const view = { '': 'home', show: 'show', tickets: 'tickets', archive: 'archive', gallery: 'gallery', journey: 'journey', vision: 'vision', team: 'team', support: 'support', contact: 'contact', login: 'login', signup: 'signup', account: 'account', photo: 'photo' }[name] ?? 'missing';
+  const view = { '': 'home', show: 'show', tickets: 'tickets', archive: 'archive', gallery: 'gallery', journey: 'journey', vision: 'vision', team: 'team', support: 'support', contact: 'contact', login: 'login', signup: 'signup', account: 'account', photo: 'photo', etiquette: 'etiquette' }[name] ?? 'missing';
   page.innerHTML = ['privacy', 'terms'].includes(name) ? views.legal(name) : views[view](arg); if (!keepScroll) scrollTo(0, 0);
   fillTalk(); return undefined;
 };
@@ -275,7 +281,7 @@ document.addEventListener('submit', async (e) => {
     else {
       await api('POST', kind === 'request' ? '/requests' : '/offers', v);
       const done = document.createElement('div'); done.className = 'notice'; done.tabIndex = -1;
-      done.innerHTML = html`<h2 class="gold">${t('ধন্যবাদ! আপনার কথা পেয়েছি।', 'Thank you! We have your details.')}</h2><p>${kind === 'request' ? t('আয়োজকরা ফোন করে টিকিট ও আসন নম্বর জানাবেন।', 'The organisers will phone you about your ticket and seat number.') : t('আয়োজকরা আপনাকে ফোন করবেন।', 'The organisers will call you.')}</p>`;
+      done.innerHTML = html`<h2 class="gold">${t('ধন্যবাদ! আপনার কথা পেয়েছি।', 'Thank you! We have your details.')}</h2><p>${kind === 'request' ? t('আয়োজকরা ফোন করে টিকিটের কথা জানাবেন।', 'The organisers will phone you about your ticket.') : t('আয়োজকরা আপনাকে ফোন করবেন।', 'The organisers will call you.')}</p>`;
       form.replaceWith(done); done.focus();
     }
   } catch (err) { fail(form, ['login', 'signup'].includes(kind) ? loginError(err) : formError(err.message)); } finally { button.disabled = false; }

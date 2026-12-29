@@ -1,5 +1,6 @@
 // AWS entry point: connects app.mjs to DynamoDB, S3, Cognito and the test-site switch.
 import { createApp } from './app.mjs';
+import { presignPut } from './presign.mjs';
 import { dynamoStore } from './store.mjs';
 import { cognitoAuth } from './auth.mjs';
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
@@ -49,6 +50,7 @@ const notify = {
 };
 const media = {
   save: (Key, Body, ContentType) => s3.send(new PutObjectCommand({ Bucket: MEDIA_BUCKET, Key, Body, ContentType, CacheControl: 'public, max-age=31536000, immutable' })),
+  place: async (key, type, size) => presignPut({ bucket: MEDIA_BUCKET, region: AWS_REGION, key, type, size, credentials: await s3.config.credentials() }),
   remove: (path) => s3.send(new DeleteObjectCommand({ Bucket: MEDIA_BUCKET, Key: path.slice(1) })),
 };
 const callSwitch = async (payload) => {
