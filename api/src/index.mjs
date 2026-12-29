@@ -1,12 +1,14 @@
 // AWS entry point: connects app.mjs to DynamoDB, S3, Cognito and the test-site switch.
 import { createApp } from './app.mjs';
+import { presignPut } from './presign.mjs';
 import { dynamoStore } from './store.mjs';
 import { cognitoAuth } from './auth.mjs';
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import { CognitoIdentityProviderClient, AdminCreateUserCommand, AdminAddUserToGroupCommand, AdminDeleteUserCommand, AdminGetUserCommand, AdminRemoveUserFromGroupCommand, AdminUserGlobalSignOutCommand, AdminListGroupsForUserCommand, ListUsersInGroupCommand } from '@aws-sdk/client-cognito-identity-provider';
+import { SNSClient, ConfirmSubscriptionCommand, ListSubscriptionsByTopicCommand, PublishCommand, SubscribeCommand, UnsubscribeCommand } from '@aws-sdk/client-sns';
 import { LambdaClient, InvokeCommand } from '@aws-sdk/client-lambda';
 
-const { TABLE, MEDIA_BUCKET, USER_POOL_ID: UserPoolId, CLIENT_ID, ENVIRONMENT, AWS_REGION, TEST_SWITCH, ORIGIN_KEY } = process.env;
+const { TABLE, MEDIA_BUCKET, USER_POOL_ID: UserPoolId, CLIENT_ID, ENVIRONMENT, AWS_REGION, TEST_SWITCH, ORIGIN_KEY, TOPIC: TopicArn } = process.env;
 const s3 = new S3Client({}); const idp = new CognitoIdentityProviderClient({}); const lambda = new LambdaClient({});
 
 const inGroup = async (GroupName) => {
@@ -34,8 +36,21 @@ const people = {
     await idp.send(new AdminUserGlobalSignOutCommand({ UserPoolId, Username: email }));
   },
 };
+const quick = { requestHandler: { requestTimeout: 4000, connectionTimeout: 2000 }, maxAttempts: 2 }; const sns = new SNSClient(quick);
+const notify = {
+  list: async () => {
+    const out = []; let NextToken;
+    do { const x = await sns.send(new ListSubscriptionsByTopicCommand({ TopicArn, NextToken })); out.push(...x.Subscriptions); NextToken = x.NextToken; } while (NextToken);
+    return out.filter((s) => s.Protocol === 'email' && s.SubscriptionArn !== 'Deleted').map((s) => ({ email: s.Endpoint.toLowerCase(), id: s.SubscriptionArn, state: s.SubscriptionArn.startsWith('arn:') ? 'on' : 'waiting' }));
+  },
+  add: (Endpoint) => sns.send(new SubscribeCommand({ TopicArn, Protocol: 'email', Endpoint })),
+  confirm: (Token) => sns.send(new ConfirmSubscriptionCommand({ TopicArn, Token, AuthenticateOnUnsubscribe: 'true' })), // then a mail program cannot unsubscribe by itself
+  remove: (SubscriptionArn) => sns.send(new UnsubscribeCommand({ SubscriptionArn })),
+  send: (Subject, Message) => sns.send(new PublishCommand({ TopicArn, Subject, Message })),
+};
 const media = {
   save: (Key, Body, ContentType) => s3.send(new PutObjectCommand({ Bucket: MEDIA_BUCKET, Key, Body, ContentType, CacheControl: 'public, max-age=31536000, immutable' })),
+  place: async (key, type, size) => presignPut({ bucket: MEDIA_BUCKET, region: AWS_REGION, key, type, size, credentials: await s3.config.credentials() }),
   remove: (path) => s3.send(new DeleteObjectCommand({ Bucket: MEDIA_BUCKET, Key: path.slice(1) })),
 };
 const callSwitch = async (payload) => {
@@ -47,7 +62,7 @@ const testSite = TEST_SWITCH ? {
   set: (on) => callSwitch({ set: on }),
 } : null;
 
-const app = createApp({ store: await dynamoStore(TABLE), auth: cognitoAuth({ region: AWS_REGION, poolId: UserPoolId, clientId: CLIENT_ID }), media, people, testSite,
+const app = createApp({ store: await dynamoStore(TABLE), auth: cognitoAuth({ region: AWS_REGION, poolId: UserPoolId, clientId: CLIENT_ID }), media, people, notify, testSite,
   config: { environment: ENVIRONMENT, region: AWS_REGION, clientId: CLIENT_ID, table: TABLE, authUrl: `https://cognito-idp.${AWS_REGION}.amazonaws.com/` } });
 
 export const handler = async (event) => {

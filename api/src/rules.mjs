@@ -2,18 +2,21 @@
 export class Bad extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
 
 export const PRICE_TYPES = ['general', 'adult', 'kids', 'senior', 'student', 'guardian', 'family', 'family-2-2', 'family-2-3', 'family-3-2', 'family-4-2', 'family-4-4'];
-export const REQUEST_STATUS = ['new', 'called', 'confirmed', 'cancelled'];
+/** Ticket requests for a drama stay open this long after it starts. site/lib.js has the same number. */
+export const GRACE = 15 * 60_000;
+export const REQUEST_STATUS = ['new', 'called', 'confirmed'];
 export const OFFER_KINDS = ['sponsor', 'donate', 'volunteer'];
 
 const both = (...names) => names.flatMap((n) => [`${n}Bn`, `${n}En`]);
 export const PAGE_FIELDS = {
-  home: [...both('venue', 'sponsor', 'sponsorAddress')],
+  home: both('venue'),
   contact: ['phone', 'whatsapp', 'email', ...both('hours')],
   support: both('sponsor', 'donate', 'volunteer'),
   about: ['image', ...both('story')],
   vision: ['image', ...both('line', 'more')],
   privacy: both('body'),
   terms: both('body'),
+  etiquette: both('body'),
 };
 
 export const text = (v, max, name, required = false) => {
@@ -41,11 +44,17 @@ export const person = (user, b) => {
   if (user) return user.id; if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(String(b.guest))) throw new Bad('Please reload the page and try again');
   return `guest:${b.guest}`;
 };
+export const email = (v) => { const e = text(v, 200, 'Email', true).toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Bad('Email is not valid'); return e; };
 /** Indian mobile number; accepts Bangla digits, spaces and +91. */
 export const phone = (v) => {
   const s = String(v ?? '').replace(/[০-৯]/g, (d) => '০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[\s()-]/g, '').replace(/^(\+?91|0)(?=\d{10}$)/, '');
   if (!/^[6-9]\d{9}$/.test(s)) throw new Bad('phone');
   return s;
+};
+/** How to reach a team member. Each one may be left empty, and everyone can see those that are filled in. */
+export const reach = (b) => {
+  const mobile = (v, name) => { if (!text(v, 40, name)) return ''; try { return phone(v); } catch { throw new Bad(`${name}: type a 10-digit Indian mobile number`); } };
+  return { phone: mobile(b.phone, 'Phone number'), whatsapp: mobile(b.whatsapp, 'WhatsApp number'), email: text(b.email, 200, 'Email') && email(b.email), facebook: social('facebook', b.facebook), youtube: social('youtube', b.youtube) };
 };
 /** Only files we host ourselves. */
 export const image = (v) => {
@@ -53,6 +62,9 @@ export const image = (v) => {
   if (s && !/^\/(media|assets)\/[\w./-]+$/.test(s)) throw new Bad('Image is not valid');
   return s;
 };
+/** A video file that an admin uploaded. */
+export const MAX_VIDEO = 200 * 1024 * 1024;
+export const videoFile = (v) => { const s = text(v, 200, 'Video'); if (s && !/^\/media\/[0-9a-f-]{36}\.(mp4|webm)$/.test(s)) throw new Bad('Video is not valid'); return s; };
 /** Any usual YouTube link becomes its 11-character id. */
 export const youtube = (v) => {
   const s = text(v, 300, 'YouTube link');
@@ -60,6 +72,16 @@ export const youtube = (v) => {
   const m = s.match(/^(?:https?:\/\/)?(?:www\.|m\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})(?:[?&#/].*)?$/) || s.match(/^([\w-]{11})$/);
   if (!m) throw new Bad('That is not a YouTube link');
   return m[1];
+};
+/** The festival's own Facebook page or YouTube channel. Tracking bits at the end of a copied link are dropped. */
+const SOCIAL = { facebook: ['Facebook', /^((www|m|web)\.)?(facebook\.com|fb\.com|fb\.me)$/], youtube: ['YouTube', /^((www|m)\.)?youtube\.com$/] };
+export const social = (kind, v) => {
+  const [name, hosts] = SOCIAL[kind]; const s = text(v, 300, `${name} link`); if (!s) return '';
+  let u; try { u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`); } catch { throw new Bad(`That is not a ${name} link`); }
+  if (kind === 'youtube' && (/^\/(watch|shorts|live|embed|playlist)\b/.test(u.pathname) || u.hostname === 'youtu.be')) throw new Bad('That is one video. Use the link of the YouTube channel');
+  if (!hosts.test(u.hostname) || u.port || u.username || u.pathname === '/') throw new Bad(`That is not a ${name} page link`);
+  const id = kind === 'facebook' && u.pathname === '/profile.php' ? u.searchParams.get('id') : null; if (u.pathname === '/profile.php' && !/^\d+$/.test(id ?? '')) throw new Bad(`That is not a ${name} page link`);
+  return `https://${/^(m|web)\./.test(u.hostname) ? u.hostname.replace(/^(m|web)\./, 'www.') : u.hostname}${u.pathname}${id ? `?id=${id}` : ''}`;
 };
 export const startsAt = (v) => {
   const s = String(v ?? '');
@@ -72,6 +94,12 @@ export const startsAt = (v) => {
 export const show = (b, types = PRICE_TYPES) => ({
   year: startsAt(b.startsAt).slice(0, 4), titleBn: text(b.titleBn, 120, 'Drama name (Bangla)', true), titleEn: text(b.titleEn, 120, 'Drama name (English)', true),
   groupBn: text(b.groupBn, 120, 'Group (Bangla)'), groupEn: text(b.groupEn, 120, 'Group (English)'), startsAt: startsAt(b.startsAt),
+  writerBn: text(b.writerBn, 120, 'Writer (Bangla)'), writerEn: text(b.writerEn, 120, 'Writer (English)'), directorBn: text(b.directorBn, 120, 'Director (Bangla)'), directorEn: text(b.directorEn, 120, 'Director (English)'),
+  // anyone else: a post and a name, each in at least one language
+  crew: (Array.isArray(b.crew) ? b.crew : []).slice(0, 40).map((c) => {
+    const p = Object.fromEntries(both('post', 'name').map((k) => [k, text(c?.[k], 120, 'Post or name')]));
+    if ((p.postBn || p.postEn) && (p.nameBn || p.nameEn)) return p; throw new Bad('Each extra person needs a post and a name');
+  }),
   venueBn: text(b.venueBn, 200, 'Venue (Bangla)'), venueEn: text(b.venueEn, 200, 'Venue (English)'),
   noteBn: text(b.noteBn, 600, 'Note (Bangla)'), noteEn: text(b.noteEn, 600, 'Note (English)'), poster: image(b.poster), trailer: youtube(b.trailer),
   prices: (Array.isArray(b.prices) ? b.prices : []).slice(0, 20).map((p) => ({
