@@ -51,6 +51,11 @@ export const phone = (v) => {
   if (!/^[6-9]\d{9}$/.test(s)) throw new Bad('phone');
   return s;
 };
+/** How to reach a team member. Each one may be left empty, and everyone can see those that are filled in. */
+export const reach = (b) => {
+  const mobile = (v, name) => { if (!text(v, 40, name)) return ''; try { return phone(v); } catch { throw new Bad(`${name}: type a 10-digit Indian mobile number`); } };
+  return { phone: mobile(b.phone, 'Phone number'), whatsapp: mobile(b.whatsapp, 'WhatsApp number'), email: text(b.email, 200, 'Email') && email(b.email), facebook: social('facebook', b.facebook), youtube: social('youtube', b.youtube) };
+};
 /** Only files we host ourselves. */
 export const image = (v) => {
   const s = text(v, 200, 'Image');

@@ -232,6 +232,14 @@ test('Facebook and YouTube icons', async () => {
   for (const u of ['javascript:alert(1)', 'https://facebook.com.evil.com/x', 'https://evil.com/facebook.com', 'https://facebook.com', 'https://a@facebook.com/x', 'https://facebook.com/profile.php', 'nonsense']) assert.equal((await save(u, '')).status, 400, u);
   for (const u of ['https://youtu.be/abcdefghijk', 'https://www.youtube.com/watch?v=abcdefghijk', 'https://facebook.com/x', 'https://youtube.com/']) assert.equal((await save('', u)).status, 400, u); assert.equal((await seen()).facebook, 'https://www.facebook.com/profile.php?id=6155');
 });
+test('contact details of a team member', async () => {
+  const { call } = make(); const save = (x, id = 'new') => call(`PUT /admin/team/${id}`, { nameBn: 'ক', nameEn: 'K', post: 'president', ...x }, 'a'); const seen = async () => (await call('GET /site')).body.team[0];
+  const { id } = (await save({})).body; const first = await seen(); assert.deepEqual(['phone', 'whatsapp', 'email', 'facebook', 'youtube'].map((k) => first[k]), ['', '', '', '', '']);
+  await save({ phone: '+91 98765 43210', whatsapp: '৯৮৭৬৫৪৩২১১', email: 'A@B.in', facebook: 'facebook.com/k?x=1', youtube: 'youtube.com/@k', evil: 'x' }, id); const m = await seen();
+  assert.deepEqual([m.phone, m.whatsapp, m.email, m.facebook, m.youtube, m.evil], ['9876543210', '9876543211', 'a@b.in', 'https://facebook.com/k', 'https://youtube.com/@k', undefined]);
+  for (const x of [{ phone: '12' }, { whatsapp: 'x' }, { email: 'no' }, { facebook: 'https://evil.com/k' }, { youtube: 'javascript:alert(1)' }]) assert.equal((await save(x, id)).status, 400);
+  await save({}, id); assert.equal((await seen()).phone, '');
+});
 test('admins choose the mobiles that visitors can WhatsApp', async () => {
   const { call } = make(); const add = (phone, name = 'A') => call('POST /admin/phones', { name, phone }, 'a'); const seen = async () => (await call('GET /site')).body.settings.phones ?? []; assert.deepEqual(await seen(), []);
   assert.equal((await add('123')).body.error, 'phone'); assert.equal((await add('9876543210', ' ')).status, 400); await add('+91 98765 43210'); await add('9876543210', 'B'); assert.deepEqual(await seen(), [{ name: 'B', phone: '9876543210' }]);
