@@ -71,6 +71,9 @@ const canAsk = (s) => !s.closed && !started(s);
 const canAskNow = () => app.data.shows.filter((s) => app.data.years.some((y) => y.year === s.year) && canAsk(s));
 const askButton = (s, cls) => canAsk(s) && html`<button class="btn ${cls}" data-askfor="${s.id}" aria-label="${t('টিকিট নিতে আগ্রহী', 'Request tickets')}: ${say(s, 'title')}">${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</button>`;
 const card = (s) => html`<div class="show"><a href="/show/${s.id}">${poster(s)}<span class="t"><b>${say(s, 'title')}</b><span class="dim">${say(s, 'group')}</span><span class="gold">${time(s.startsAt)}</span></span></a>${askButton(s, 'sm')}</div>`;
+const isFilm = (p) => !!(p.video || p.file);
+/** Photos first, then videos, each under its own heading. A part with nothing in it is left out. */
+const inTwo = (list, draw) => [[t('ছবি', 'Photos'), list.filter((p) => !isFilm(p))], [t('ভিডিও', 'Videos'), list.filter(isFilm)]].filter(([, part]) => part.length).map(([name, part]) => html`<section class="stack"><h2>${name}</h2>${draw(part)}</section>`);
 const short = (p) => say(p, 'caption').slice(0, 120);
 const film = (p) => html`<video class="film" controls playsinline preload="none" poster="${p.src}" src="${p.file}" aria-label="${short(p) || t('উৎসবের ভিডিও', 'Festival video')}"></video>`;
 const video = (id, title, cover) => html`<button class="video" data-video="${id}" aria-label="${t('ভিডিও চালান', 'Play video')}: ${title}"><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy" data-cover="${cover ?? ''}">${play}</button>`;
@@ -166,7 +169,7 @@ const views = {
   gallery(y) {
     const { photos, years } = app.data; const year = pickYear(y, years.find((x) => photos.some((p) => p.year === x.year))?.year); if (!year) return soon(); const list = photos.filter((p) => p.year === year.year);
     return html`<div class="stack"><div class="stack s"><h1>${t('গ্যালারি', 'Gallery')}</h1><p class="soft">${t('মঞ্চ, মহড়া আর দর্শকের মুহূর্ত, বছর ধরে সাজানো।', 'Moments from the stage, rehearsals and audience, year by year.')}</p></div><div class="narrow" style="margin:0">${yearPicker('/gallery', year.year)}</div><h2>${t('উৎসব', 'Festival')} ${num(year.year)}</h2>${paras(say(year, 'about'))}
-    ${list.length ? html`<div class="photos">${list.map((p) => html`<figure>${p.video ? video(p.video, short(p)) : p.file ? film(p) : html`<a href="/photo/${p.id}"><img src="${p.src}" alt="${short(p) || t('উৎসবের ছবি', 'Festival photo')}" loading="lazy"></a>`}${say(p, 'caption') && html`<figcaption>${say(p, 'caption')}</figcaption>`}<div class="row under">${likeButton(`photo-${p.id}`)}<a href="/photo/${p.id}">${t('মন্তব্য', 'Comments')} (${num(app.data.likes[`photo-${p.id}`]?.comments ?? 0)})</a></div></figure>`)}</div>` : soon()}</div>`;
+    ${list.length ? inTwo(list, (part) => html`<div class="photos">${part.map((p) => html`<figure>${p.video ? video(p.video, short(p)) : p.file ? film(p) : html`<a href="/photo/${p.id}"><img src="${p.src}" alt="${short(p) || t('উৎসবের ছবি', 'Festival photo')}" loading="lazy"></a>`}${say(p, 'caption') && html`<figcaption>${say(p, 'caption')}</figcaption>`}<div class="row under">${likeButton(`photo-${p.id}`)}<a href="/photo/${p.id}">${t('মন্তব্য', 'Comments')} (${num(app.data.likes[`photo-${p.id}`]?.comments ?? 0)})</a></div></figure>`)}</div>`) : soon()}</div>`;
   },
   journey() {
     const p = app.data.pages.about; const years = [...app.data.years].reverse().filter((y) => say(y, 'about') || app.data.shows.some((s) => s.year === y.year));
@@ -245,6 +248,8 @@ export const reloadMe = async () => {
 let step = {};
 addEventListener('popstate', () => render());
 
+// A video's cover fills the same frame as a photo. Once it plays, the whole picture is shown, so nobody's head is cut off.
+document.addEventListener('play', (e) => { if (e.target.matches?.('.film')) e.target.classList.add('playing'); }, true);
 document.addEventListener('click', (e) => {
   const at = (s) => e.target.closest(s); let el;
   if ((el = at('[data-open]'))) { const on = el.getAttribute('aria-expanded') !== 'true'; closeMenus(el); el.setAttribute('aria-expanded', String(on)); el.nextElementSibling.hidden = !on; return; }

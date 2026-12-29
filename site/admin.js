@@ -7,7 +7,7 @@ const sel = (on) => (on ? raw('selected') : '');
 const f = (label, name, value = '', more = '') => html`<label class="field"><span>${label}</span><input name="${name}" value="${value}" ${raw(more)}></label>`;
 const area = (label, name, value = '') => html`<label class="field"><span>${label}</span><textarea name="${name}" maxlength="4000">${value}</textarea></label>`;
 const pair = (label, name, o, big) => html`<div class="row end">${(big ? area : f)(`${label} (Bangla)`, `${name}Bn`, o?.[`${name}Bn`])}${(big ? area : f)(`${label} (English)`, `${name}En`, o?.[`${name}En`])}</div>`;
-const photo = (label, name, value, w = '') => html`<div class="pick" data-photo="${name}"><img src="${value || ''}" alt="" ${value ? '' : raw('hidden')}><input type="hidden" name="${name}" value="${value ?? ''}"><label class="btn line sm full">${label}<input type="file" accept="image/*" hidden data-width="${w || 1600}"></label></div>`;
+const photo = (label, name, value, w = '') => html`<div class="pick" data-photo="${name}"><img src="${value || ''}" alt="" ${value ? '' : raw('hidden')}><input type="hidden" name="${name}" value="${value ?? ''}"><label class="btn line sm full">${label}<input type="file" accept="image/*" hidden data-width="${w || 1600}"></label><span class="dim small">JPG, PNG or WebP</span></div>`;
 const switchBox = (key, title, on, text, disabled) => html`<section class="card stack s"><div class="row between" style="flex-wrap:nowrap"><h2>${title}</h2><button class="switch" role="switch" aria-checked="${String(!!on)}" aria-label="${title}" data-switch="${key}" ${disabled ? raw('disabled') : ''}><i></i></button></div><p class="soft">${text}</p></section>`;
 const act = (label, name, id, cls = 'line') => html`<button type="button" class="btn sm ${cls}" data-act="${name}" data-id="${id}">${label}</button>`;
 const when = (iso, year) => new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', ...(year && { year: 'numeric' }), hour: 'numeric', minute: '2-digit', hour12: true });
@@ -59,8 +59,8 @@ const views = {
   },
   gallery() {
     const years = held['/admin/years']; const y = years.find((x) => x.year === edit.year) ?? years[0]; edit.year = y.year; const list = app.data.photos.filter((p) => p.year === y.year);
-    return html`<h1>Gallery</h1><div class="row end">${yearSelect(years, y.year)}<label class="btn">Upload photos<input type="file" accept="image/*" multiple hidden data-gallery></label><label class="btn">Upload a video<input type="file" accept="video/*" hidden data-film></label></div><p class="soft">A video file can be up to 200 MB, about two minutes from a phone. For anything longer, put it on YouTube and add the link: it plays better on slow connections.</p><form class="row end" data-save="video">${f('YouTube link', 'video', '', 'placeholder="https://youtu.be/…" required')}<button class="btn line">Add YouTube video</button>${err}</form>
-      <div class="photos edit">${list.map((p) => html`<form class="card stack s" data-save="caption" data-id="${p.id}">${p.file && html`<video class="film" controls playsinline preload="none" poster="${p.src}" src="${p.file}"></video>`}<img ${p.file ? raw('hidden') : ''} src="${p.src || `https://i.ytimg.com/vi/${p.video}/hqdefault.jpg`}" alt="" loading="lazy">${['Bn', 'En'].map((l) => html`<label class="field"><span>Description (${l === 'Bn' ? 'Bangla' : 'English'})</span><textarea name="caption${l}" rows="5" maxlength="2000">${p[`caption${l}`]}</textarea></label>`)}${err}<div class="row"><button class="btn sm">Save</button>${act('Remove', 'removePhoto', p.id)}</div></form>`)}</div>${!list.length && html`<p class="soft">No photos or videos for ${y.year} yet. The description of the year is under Add Programmes, Festival years.</p>`}`;
+    return html`<h1>Gallery</h1><div class="row end">${yearSelect(years, y.year)}<label class="btn">Upload photos<input type="file" accept="image/*" multiple hidden data-gallery></label><label class="btn">Upload a video<input type="file" accept="video/*" hidden data-film></label></div><ul class="soft formats"><li><b>Photos:</b> JPG, PNG or WebP. Any size; they are made smaller for you.</li><li><b>Videos:</b> MP4, MOV or WebM, up to 5 minutes. iPhone and Mac videos usually work. One that would not play on every phone is converted here first, which takes as long as the video itself.</li><li><b>Longer videos:</b> put them on YouTube and add the link.</li></ul><form class="row end" data-save="video">${f('YouTube link', 'video', '', 'placeholder="https://youtu.be/…" required')}<button class="btn line">Add YouTube video</button>${err}</form>
+      ${[['Photos', list.filter((p) => !p.video && !p.file)], ['Videos', list.filter((p) => p.video || p.file)]].filter(([, part]) => part.length).map(([name, part]) => html`<section class="stack"><h2>${name} (${part.length})</h2><div class="photos edit">${part.map((p) => html`<form class="card stack s" data-save="caption" data-id="${p.id}">${p.file && html`<video class="film" controls playsinline preload="none" poster="${p.src}" src="${p.file}"></video>`}<img ${p.file ? raw('hidden') : ''} src="${p.src || `https://i.ytimg.com/vi/${p.video}/hqdefault.jpg`}" alt="" loading="lazy">${['Bn', 'En'].map((l) => html`<label class="field"><span>Description (${l === 'Bn' ? 'Bangla' : 'English'})</span><textarea name="caption${l}" rows="5" maxlength="2000">${p[`caption${l}`]}</textarea></label>`)}${err}<div class="row"><button class="btn sm">Save</button>${act('Remove', 'removePhoto', p.id)}</div></form>`)}</div></section>`)}${!list.length && html`<p class="soft">No photos or videos for ${y.year} yet. The description of the year is under Add Programmes, Festival years.</p>`}`;
   },
   team() {
     const { team, settings: { posts } } = app.data; const m = team.find((x) => x.id === edit.member);
@@ -133,29 +133,58 @@ const saved = async (text = 'Saved') => { await Promise.all([reload(), loadAll(n
 
 // Photos are made smaller here first: quicker on a phone, and hidden location data is dropped.
 const sendJpeg = async (c) => (await api('POST', '/admin/upload', { data: c.toDataURL('image/jpeg', 0.85).split(',')[1] })).src;
-/** The first clear picture of a video, for its cover. Fails if this browser cannot play the video. */
-const cover = async (file) => {
-  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'auto'; const url = URL.createObjectURL(file);
-  const until = (name) => new Promise((ok, no) => { v.addEventListener(name, ok, { once: true }); v.addEventListener('error', no, { once: true }); setTimeout(no, 20000); });
+/* ---- videos: sent as they are if every phone can play them, otherwise converted here first ---- */
+const MB = 1024 * 1024; const YOUTUBE = 'Please put it on YouTube and add the link.';
+const until = (el, name, seconds = 20) => new Promise((ok, no) => { el.addEventListener(name, ok, { once: true }); el.addEventListener('error', no, { once: true }); setTimeout(no, seconds * 1000); });
+/** Opens a video in this browser, or says why it cannot. */
+const openVideo = async (file) => {
+  const v = document.createElement('video'); v.playsInline = true; v.preload = 'auto'; v.muted = true; const url = URL.createObjectURL(file.type === 'video/quicktime' ? file.slice(0, file.size, 'video/mp4') : file); // Firefox refuses the name "quicktime", not the video
+  let blocked = false; const watch = (e) => { if (e.blockedURI.startsWith('blob')) blocked = true; }; document.addEventListener('securitypolicyviolation', watch);
+  try { const ready = until(v, 'loadeddata'); v.src = url; v.load(); await ready; if (!v.videoWidth) throw new Error('no picture'); return { v, close: () => { v.pause(); v.removeAttribute('src'); URL.revokeObjectURL(url); } }; } catch {
+    URL.revokeObjectURL(url); throw new Error(blocked ? 'The website was just updated. Please refresh this page and try again.' : `This browser cannot open that video${v.error?.message ? ` (${v.error.message.slice(0, 80)})` : ''}. Try Safari or Chrome on the phone or Mac that made it. ${YOUTUBE.replace('Please', 'Or')}`);
+  } finally { document.removeEventListener('securitypolicyviolation', watch); }
+};
+const sized = (v, max) => { const k = Math.min(1, max / Math.max(v.videoWidth, v.videoHeight)); const c = document.createElement('canvas'); c.width = 2 * Math.round(v.videoWidth * k / 2); c.height = 2 * Math.round(v.videoHeight * k / 2); return c; };
+const cover = async (v) => { const there = until(v, 'seeked'); v.currentTime = Math.min(1, (Number.isFinite(v.duration) ? v.duration : 2) / 2); await there; const c = sized(v, 1280); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); return c; };
+/** True if every phone plays it: H.264 in an MP4 or MOV file, or WebM. iPhones and Macs often save HEVC instead, which many Android phones cannot play. */
+const playsEverywhere = async (file) => {
+  const part = async (b) => new TextDecoder('latin1').decode(await b.arrayBuffer()); const head = await part(file.slice(0, 2e6)); const all = head + await part(file.slice(-6e6));
+  if (head.startsWith('\x1aE\xdf\xa3')) return head.slice(0, 100).includes('webm');
+  return head.slice(4, 8) === 'ftyp' && /avc[13]/.test(all) && !/hvc1|hev1|dvh1|dvhe|sowt|twos|lpcm|in24/.test(all);
+};
+/** Plays the video once, unseen and silent, and records it again as H.264 (or WebM), at most 1280 pixels wide. Takes as long as the video. */
+const convert = async (v) => {
+  const type = ['video/mp4;codecs=avc1.4d0028,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp8,opus'].find((x) => window.MediaRecorder?.isTypeSupported(x)); const c = sized(v, 1280);
+  if (!type || !c.captureStream) throw new Error(`This browser cannot convert that video. ${YOUTUBE}`);
+  const g = c.getContext('2d'); const back = until(v, 'seeked'); v.currentTime = 0; await back; g.drawImage(v, 0, 0, c.width, c.height);
+  const sound = new AudioContext(); const out = sound.createMediaStreamDestination(); sound.createMediaElementSource(v).connect(out); v.muted = false; await sound.resume();
+  const rec = new MediaRecorder(new MediaStream([...c.captureStream(30).getVideoTracks(), ...out.stream.getAudioTracks()]), { mimeType: type, videoBitsPerSecond: 2_500_000, audioBitsPerSecond: 128_000 }); const parts = []; rec.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
+  // A page in the background is slowed down by the browser, so wait for it to come back.
+  const hide = () => { if (document.hidden) { v.pause(); if (rec.state === 'recording') rec.pause(); } else { if (rec.state === 'paused') rec.resume(); v.play().catch(() => {}); } };
+  let on = true; const paint = () => { if (!on) return; g.drawImage(v, 0, 0, c.width, c.height); requestAnimationFrame(paint); };
+  const tell = setInterval(() => toast(document.hidden ? 'Waiting for you to come back to this page…' : `Converting the video, ${Math.round((v.currentTime / v.duration) * 100)}%. Please keep this page open and in front.`), 500);
   try {
-    const ready = until('loadeddata'); v.src = url; v.load(); await ready; const there = until('seeked'); v.currentTime = Math.min(1, (Number.isFinite(v.duration) ? v.duration : 2) / 2); await there;
-    if (!v.videoWidth) throw new Error('no picture'); const k = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight)); const c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height); return c;
-  } catch { throw new Error('This video cannot be played in a browser. Please put it on YouTube and add the link.'); } finally { URL.revokeObjectURL(url); }
+    const done = new Promise((ok, no) => { v.addEventListener('ended', ok, { once: true }); v.addEventListener('error', no, { once: true }); rec.addEventListener('error', no, { once: true }); }); document.addEventListener('visibilitychange', hide);
+    await v.play(); rec.start(1000); paint(); await done; const stopped = new Promise((ok) => { rec.onstop = ok; }); rec.stop(); await stopped;
+    return new Blob(parts, { type: type.split(';')[0] });
+  } catch { throw new Error(`The video could not be converted. ${YOUTUBE}`); } finally { on = false; clearInterval(tell); document.removeEventListener('visibilitychange', hide); sound.close(); }
 };
 const uploadVideo = async (file) => {
-  if (file.size > 200 * 1024 * 1024) throw new Error('That video is over 200 MB. Please put it on YouTube and add the link.');
-  // iPhones can save in a format (HEVC) that many Android phones cannot play. Its name is in the first or the last part of the file.
-  const part = async (b) => new TextDecoder('latin1').decode(await b.arrayBuffer()); if (/hvc1|hev1/.test(await part(file.slice(0, 2e6)) + await part(file.slice(-6e6)))) throw new Error('This iPhone video format does not play on many phones. Please put it on YouTube and add the link.');
-  toast('Preparing the video…'); const still = await cover(file); const type = file.type === 'video/webm' ? 'video/webm' : 'video/mp4';
-  const { url, file: path } = await api('POST', '/admin/upload/video', { type, size: file.size });
+  toast('Preparing the video…'); const { v, close } = await openVideo(file); let still; let ready = file;
+  try {
+    const asIs = file.size <= 200 * MB && await playsEverywhere(file); if (!asIs && !(v.duration <= 300)) throw new Error(`That video is longer than 5 minutes. ${YOUTUBE}`);
+    still = await cover(v); if (!asIs) ready = await convert(v);
+  } finally { close(); }
+  const type = ready.type === 'video/webm' ? 'video/webm' : 'video/mp4';
+  const { url, file: path } = await api('POST', '/admin/upload/video', { type, size: ready.size });
   await new Promise((ok, no) => {
     const x = new XMLHttpRequest(); x.open('PUT', url); x.setRequestHeader('content-type', type); x.upload.onprogress = (e) => toast(`Uploading video, ${Math.round((e.loaded / e.total) * 100)}%. Please keep this page open.`);
-    x.onload = () => (x.status === 200 ? ok() : no(new Error('The video did not upload. Please try again.'))); x.onerror = () => no(new Error('The connection broke. Please try again.')); x.send(file);
+    x.onload = () => (x.status === 200 ? ok() : no(new Error(`The video did not upload (${x.status}). Please try again.`))); x.onerror = () => no(new Error('The connection broke. Please try again.')); x.send(ready);
   });
   return { file: path, src: await sendJpeg(still) };
 };
 const upload = async (file, max) => {
-  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => { throw new Error('That file is not a photo this phone can open.'); }); const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => { throw new Error('That photo cannot be opened here. Please use a JPG or PNG.'); }); const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
   return sendJpeg(c);
 };
