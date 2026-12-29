@@ -38,6 +38,13 @@ try:
     a=ctx(1280,900); a.on('dialog',lambda x:x.accept()); a.goto(L+'/admin'); a.wait_for_selector('[data-form=login]'); a.fill('[name=email]','admin@example.com'); a.fill('[name=password]','short'); a.click('form .btn.full'); a.wait_for_selector('.error:not([hidden])'); ok('wrong password refused',True)
     a.fill('[name=password]','longenough1'); a.click('form .btn.full'); a.wait_for_selector('.switches'); a.screenshot(path=out+'/admin-overview.png',full_page=True); done=lambda t:(a.wait_for_function('t=>document.querySelector("#toast").textContent.includes(t)',arg=t),a.evaluate('document.querySelector("#toast").textContent=""'))
     tab=lambda t:(a.click(f'.side a[href="/admin/{t}"]'),a.wait_for_selector(f'.side a[href="/admin/{t}"][aria-current]'))
+    for x in ['','/overview','/programmes','/gallery','/team','/pages','/requests','/offers','/comments']:
+        a.goto(L+'/admin'+x)
+        try: a.wait_for_selector('#work h1',timeout=5000); fine=True
+        except Exception: fine=False
+        ok(f'admin{x} opens after a refresh',fine)
+        if not fine: break
+    a.route('**/admin.js',lambda r:r.abort()); a.goto(L+'/admin'); a.wait_for_selector('main a.btn[target=_self]',timeout=5000); ok('says so if the admin page cannot load',True); a.unroute('**/admin.js'); a.goto(L+'/admin'); a.wait_for_selector('.switches')
     a.click('[data-switch=requestsOpen]'); done('Turned off'); g.goto(L+'/show/inochi'); g.wait_for_selector('.notice'); ok('switch closes requests everywhere','বন্ধ' in g.inner_text('.notice') or 'closed' in g.inner_text('.notice')); a.click('[data-switch=requestsOpen]'); done('Turned on')
     a.click('[data-switch=testSite]'); done('Turned off'); ok('test site switch',a.get_attribute('[data-switch=testSite]','aria-checked')=='false')
     tab('requests'); a.wait_for_selector('[data-seat]'); ok('names cannot carry code','<b>Rita</b>' in a.inner_text('#work')); a.fill('[data-seat]','B-12'); a.select_option('[data-status]','confirmed'); done('Saved'); tab('overview'); tab('requests'); a.wait_for_selector('[data-seat]'); ok('seat and status kept',a.input_value('[data-seat]')=='B-12' and a.input_value('[data-status]')=='confirmed'); a.screenshot(path=out+'/admin-requests.png')
