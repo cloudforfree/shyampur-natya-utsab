@@ -1,2 +1,6 @@
-// Runs before the page is drawn, so that a visitor who chose light never sees a dark flash.
-try { if (JSON.parse(localStorage.getItem('mode')) === 'light') document.documentElement.dataset.mode = 'light'; } catch { /* stays dark */ }
+// Runs before the page is drawn, so that a visitor's own colours are there from the start, without a flash of the usual ones.
+{
+  const kept = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
+  const look = kept('look'); if (/^[a-z]+$/.test(look)) document.documentElement.dataset.look = look;
+  if (kept('mode') === 'light') document.documentElement.dataset.mode = 'light';
+}

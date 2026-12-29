@@ -1,6 +1,18 @@
-/* Colours. Dark is the usual look; <html data-mode="light"> is the visitor's own choice (see mode.js). */
-:root{color-scheme:dark;--bg:#14110f;--card:#1f1a16;--deep:#1c1714;--drop:#241d18;--hover:#2e251d;--line:#3a312a;--edge:#8a6a2f;--field:#7a6a58;--gold:#dca945;--gold-hi:#ebbb5c;--gold-text:#e8b75a;--on-gold:#1a1410;--ink:#f5eee2;--soft:#d9cdbc;--dim:#b5a998;--error:#ffb4a8;--head:'Anek Bangla','Hind Siliguri',sans-serif}
-:root[data-mode=light]{color-scheme:light;--bg:#fbf6ec;--card:#ffffff;--deep:#f3e9d7;--drop:#ffffff;--hover:#f3e9d7;--line:#e2d5bd;--edge:#a8843a;--field:#8d7a5f;--gold:#dca945;--gold-hi:#cf9a33;--gold-text:#7c5410;--on-gold:#1a1410;--ink:#241a12;--soft:#4a3d30;--dim:#6b5c4b;--error:#a3231a}
+/* Colour themes, each in dark and light. A visitor picks one and it stays on the device (see mode.js). Night blue, dark, is the usual look.
+   --gold is the main colour of a theme, whatever its hue. Text and buttons keep a contrast of at least 4.5 in all twelve. */
+:root{--head:'Anek Bangla','Hind Siliguri',sans-serif}
+:root,[data-look=night]{color-scheme:dark;--bg:#0c1020;--card:#161c33;--deep:#12172b;--drop:#1b223d;--hover:#232c4e;--line:#2c3558;--edge:#5c6aa3;--field:#6a7398;--gold:#f2b134;--gold-hi:#ffc354;--gold-text:#f7c25c;--on-gold:#171203;--ink:#eef0fa;--soft:#ccd1e8;--dim:#a4abc9;--error:#ffb4a8}
+:root[data-mode=light],[data-look=night][data-mode=light],[data-mode=light] [data-look=night]{color-scheme:light;--bg:#f5f6fc;--card:#ffffff;--deep:#e6e9f7;--drop:#ffffff;--hover:#e6e9f7;--line:#cfd5ec;--edge:#6d78ab;--field:#7079a0;--gold:#2f3f8f;--gold-hi:#243278;--gold-text:#2b3a88;--on-gold:#ffffff;--ink:#131830;--soft:#3a4163;--dim:#586085;--error:#a3231a}
+[data-look=gold]{color-scheme:dark;--bg:#14110f;--card:#1f1a16;--deep:#1c1714;--drop:#241d18;--hover:#2e251d;--line:#3a312a;--edge:#8a6a2f;--field:#7a6a58;--gold:#dca945;--gold-hi:#ebbb5c;--gold-text:#e8b75a;--on-gold:#1a1410;--ink:#f5eee2;--soft:#d9cdbc;--dim:#b5a998;--error:#ffb4a8}
+[data-look=gold][data-mode=light],[data-mode=light] [data-look=gold]{color-scheme:light;--bg:#fbf6ec;--card:#ffffff;--deep:#f3e9d7;--drop:#ffffff;--hover:#f3e9d7;--line:#e2d5bd;--edge:#a8843a;--field:#8d7a5f;--gold:#dca945;--gold-hi:#cf9a33;--gold-text:#7c5410;--on-gold:#1a1410;--ink:#241a12;--soft:#4a3d30;--dim:#6b5c4b;--error:#a3231a}
+[data-look=curtain]{color-scheme:dark;--bg:#190b0d;--card:#271215;--deep:#210f12;--drop:#2d161a;--hover:#3a1b20;--line:#48242a;--edge:#a8545a;--field:#8f6468;--gold:#c8323c;--gold-hi:#b32832;--gold-text:#ff9d95;--on-gold:#ffffff;--ink:#fbeeea;--soft:#e3cbc6;--dim:#c2a39f;--error:#ffc2b8}
+[data-look=curtain][data-mode=light],[data-mode=light] [data-look=curtain]{color-scheme:light;--bg:#fdf5f3;--card:#ffffff;--deep:#f8e6e2;--drop:#ffffff;--hover:#f8e6e2;--line:#ecd0ca;--edge:#b8656a;--field:#97706d;--gold:#b3202c;--gold-hi:#99171f;--gold-text:#9c1a25;--on-gold:#ffffff;--ink:#2a1113;--soft:#553336;--dim:#755053;--error:#8f1d14}
+[data-look=peacock]{color-scheme:dark;--bg:#071618;--card:#0e2326;--deep:#0b1d20;--drop:#112b2f;--hover:#17383d;--line:#21444a;--edge:#3f8087;--field:#5b7f83;--gold:#2fb5b0;--gold-hi:#48c9c3;--gold-text:#63d3cc;--on-gold:#04191a;--ink:#e9f6f5;--soft:#c3dcdb;--dim:#98b9b8;--error:#ffb4a8}
+[data-look=peacock][data-mode=light],[data-mode=light] [data-look=peacock]{color-scheme:light;--bg:#f1f9f8;--card:#ffffff;--deep:#dff0ee;--drop:#ffffff;--hover:#dff0ee;--line:#c4dedb;--edge:#4d8f8d;--field:#5f8583;--gold:#0b7472;--gold-hi:#095e5d;--gold-text:#0a6462;--on-gold:#ffffff;--ink:#0c2526;--soft:#2f4d4e;--dim:#4d6b6b;--error:#a3231a}
+[data-look=forest]{color-scheme:dark;--bg:#0b1510;--card:#14231b;--deep:#101d16;--drop:#182b21;--hover:#20382b;--line:#2a4435;--edge:#5b8a6d;--field:#62806f;--gold:#7cc07f;--gold-hi:#92d295;--gold-text:#97d599;--on-gold:#08170c;--ink:#edf6ee;--soft:#c9dccd;--dim:#a1b9a7;--error:#ffb4a8}
+[data-look=forest][data-mode=light],[data-mode=light] [data-look=forest]{color-scheme:light;--bg:#f4f9f3;--card:#ffffff;--deep:#e3efe1;--drop:#ffffff;--hover:#e3efe1;--line:#cbdec9;--edge:#5e8d66;--field:#67856b;--gold:#226b3a;--gold-hi:#19562d;--gold-text:#1f6235;--on-gold:#ffffff;--ink:#112317;--soft:#34503c;--dim:#536c59;--error:#a3231a}
+[data-look=terracotta]{color-scheme:dark;--bg:#19100b;--card:#281a13;--deep:#21150f;--drop:#2f1f17;--hover:#3c291f;--line:#4a3428;--edge:#a86d4a;--field:#8d7060;--gold:#dd7a45;--gold-hi:#ea8f5d;--gold-text:#f2a077;--on-gold:#1d0d04;--ink:#faefe8;--soft:#e2cfc3;--dim:#bfa798;--error:#ffbfb5}
+[data-look=terracotta][data-mode=light],[data-mode=light] [data-look=terracotta]{color-scheme:light;--bg:#fcf5ef;--card:#ffffff;--deep:#f6e5d9;--drop:#ffffff;--hover:#f6e5d9;--line:#e8d0bf;--edge:#b0764f;--field:#967463;--gold:#b04c1d;--gold-hi:#933d14;--gold-text:#974015;--on-gold:#ffffff;--ink:#2b170d;--soft:#573c2e;--dim:#775949;--error:#96180f}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 'Hind Siliguri',system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column}
 [hidden]{display:none!important}
@@ -23,7 +35,7 @@ main{flex:1;width:100%;max-width:1200px;margin:0 auto;padding:28px 16px 48px;out
 /* header and the menu that keeps what fits */
 #top{position:sticky;top:-64px;z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
 .bar{max-width:1200px;margin:0 auto;padding:10px 16px}.brandrow{display:flex;align-items:center;justify-content:space-between;gap:12px;height:44px}
-.brand{font:700 20px/1.15 var(--head);text-decoration:none;min-width:0}.tools{flex:none}.mode{padding:0 11px}
+.brand{font:700 20px/1.15 var(--head);text-decoration:none;min-width:0}.tools{flex:none}.looks>.btn{padding:0 11px}
 nav.menu{display:flex;gap:8px;padding-top:10px;position:relative}
 .pill{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:0 14px;border:1px solid var(--gold);border-radius:10px;background:var(--gold);color:var(--on-gold);font:600 16px/1 'Hind Siliguri',sans-serif;text-decoration:none;white-space:nowrap;cursor:pointer;width:100%}
 .pill:hover{background:var(--gold-hi)}.pill.here{background:var(--bg);color:var(--gold-text)}
@@ -55,6 +67,11 @@ dialog{width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 24px);padding
 .team{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:24px 14px}.team img,.face{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:var(--hover)}.face{display:grid;place-items:center;font:600 44px var(--head);color:var(--dim)}
 .choice{display:block;width:100%;padding:14px 16px;border:1px solid var(--edge);border-radius:12px;background:var(--card);color:var(--ink);text-align:left;font:inherit;cursor:pointer}.choice b{display:block;font-size:19px;font-weight:600}.choice[aria-pressed=true]{background:var(--gold);color:var(--on-gold)}
 .notice{padding:18px;border:1px solid var(--edge);border-radius:12px;font-size:17px}
+
+/* theme picker */
+.brandrow{position:relative}.looks .sheet{position:absolute;top:52px;right:0;z-index:30;width:min(320px,calc(100vw - 32px));padding:14px;display:grid;gap:12px;background:var(--drop);border:1px solid var(--edge);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.six{display:grid;grid-template-columns:1fr 1fr;gap:8px}.six button{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 10px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:500 15px/1.25 'Hind Siliguri',sans-serif;text-align:left;cursor:pointer}.six button[aria-pressed=true]{border-color:var(--gold)}
+.six i{flex:none;width:32px;height:32px;border-radius:50%;border:2px solid var(--edge);background:linear-gradient(90deg,var(--bg) 50%,var(--gold) 50%)}.sheet .choose [aria-pressed=true]{background:var(--gold);color:var(--on-gold)}
 
 /* login, likes and comments */
 .tools{flex-wrap:nowrap;gap:8px}.choose{display:grid;grid-template-columns:1fr 1fr;gap:8px}.choose [aria-current]{background:var(--gold);color:var(--on-gold)}

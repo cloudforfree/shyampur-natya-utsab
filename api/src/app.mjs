@@ -89,8 +89,27 @@ export const createApp = ({ store, auth, media, people, notify, testSite, config
   const receivers = async () => { const { ours, subs } = await subscribers(); return ours.map(({ email }) => ({ email, state: ['on', 'waiting'].find((k) => subs.some((x) => x.email === email && x.state === k)) ?? 'stopped' })); };
   const tell = async (show, q) => {
     if (!(await store.list('NOTIFY')).length || !(await subscribers()).subs.some((x) => x.state === 'on')) return;
-    const when = `${show.startsAt.slice(8, 10)}-${show.startsAt.slice(5, 7)}-${show.startsAt.slice(0, 4)}, ${show.startsAt.slice(11, 16)}`;
-    await notify.send(`Ticket request: ${show.titleEn.replace(/[^\x20-\x7e]/g, '')}`.slice(0, 99), [`${show.titleBn} (${show.titleEn})`, when, '', `Name / নাম: ${q.name}`, `Phone / ফোন: ${q.phone}`, `Area / এলাকা: ${q.area || '-'}`, '', 'Please call back, then set the seat number in the admin area under "Requests and seats".'].join('\n'));
+    const bn = (v) => String(v).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[d]); const [, y, mo, d, h, mi] = show.startsAt.match(/^(\d+)-(\d+)-(\d+)T(\d+):(\d+)/).map(Number);
+    const part = h < 4 ? 'রাত' : h < 6 ? 'ভোর' : h < 12 ? 'সকাল' : h < 15 ? 'দুপুর' : h < 17 ? 'বিকেল' : h < 20 ? 'সন্ধ্যা' : 'রাত';
+    const when = bn(`${d} ${['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'][mo - 1]} ${y}, ${part} ${h % 12 || 12}টা${mi ? ` ${String(mi).padStart(2, '0')}` : ''}`);
+    const test = config.environment === 'test' ? '[TEST] ' : '';
+    await notify.send(`${test}টিকিটের অনুরোধ: ${show.titleBn.slice(0, 60)}`, `${test}নমস্কার,
+
+শ্যামপুর নাট্য উৎসবের ওয়েবসাইট থেকে একটি নতুন টিকিটের অনুরোধ এসেছে।
+
+নাটক: ${show.titleBn}
+কবে: ${when}
+
+নাম: ${q.name}
+ফোন: ${q.phone}
+এলাকা: ${q.area || 'লেখেননি'}
+
+এবার কী করবেন
+১. এই নম্বরে ফোন করে কথা বলুন।
+২. ওয়েবসাইটের অ্যাডমিন পাতায় "Requests and seats" খুলে আসন নম্বর লিখুন।
+
+এই ইমেলের উত্তর দিলে কেউ পাবেন না।
+শ্যামপুর নাট্য উৎসব`);
   };
 
   const routes = {
@@ -144,7 +163,7 @@ export const createApp = ({ store, auth, media, people, notify, testSite, config
     'GET /my/account': async ({ user }) => {
       const [requests, likes, by] = await Promise.all([store.list('REQUEST'), store.list(`LIKE#${user.id}`), store.list(`BY#${user.id}`)]);
       const comments = (await Promise.all(by.map((b) => store.get('COMMENT', b.id)))).filter(Boolean);
-      return { name: user.name, email: user.email, admin: user.admin, likes: likes.map((l) => l.sk),
+      return { name: user.name, email: user.email, admin: user.admin, superadmin: !!user.superadmin, likes: likes.map((l) => l.sk),
         requests: requests.filter((q) => q.user === user.id).reverse().map(({ id, at, show, name, phone, area, status, seat }) => ({ id, at, show, name, phone, area, status, seat: status === 'confirmed' ? seat : '' })),
         comments: comments.reverse().map(({ id, at, on, text, status }) => ({ id, at, on, text, status })) };
     },
@@ -159,7 +178,8 @@ export const createApp = ({ store, auth, media, people, notify, testSite, config
       c.by = user.email; await setComment(c, r.oneOf(body.status, ['approved', 'hidden'], 'Status')); return { ok: true };
     },
     'DELETE /admin/comments/:id': async ({ id }) => { const c = await store.get('COMMENT', r.id(id)); if (c) await setComment(c, 'gone'); return { ok: true }; },
-    'GET /admin/me': async ({ user }) => ({ ...user, testSite: testSite ? await testSite.get() : null }),
+    'GET /admin/me': async ({ user }) => user,
+    'GET /admin/test-site': async () => ({ on: testSite ? await testSite.get() : null }), // asks AWS, so it is slow and on its own
     'GET /admin/years': async () => (await store.list('YEAR')).map(strip).sort((a, b) => b.year - a.year),
     'PUT /admin/settings': async ({ body }) => {
       const s = await settings();
