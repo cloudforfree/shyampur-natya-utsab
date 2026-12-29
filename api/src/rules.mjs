@@ -68,6 +68,16 @@ export const youtube = (v) => {
   if (!m) throw new Bad('That is not a YouTube link');
   return m[1];
 };
+/** The festival's own Facebook page or YouTube channel. Tracking bits at the end of a copied link are dropped. */
+const SOCIAL = { facebook: ['Facebook', /^((www|m|web)\.)?(facebook\.com|fb\.com|fb\.me)$/], youtube: ['YouTube', /^((www|m)\.)?youtube\.com$/] };
+export const social = (kind, v) => {
+  const [name, hosts] = SOCIAL[kind]; const s = text(v, 300, `${name} link`); if (!s) return '';
+  let u; try { u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`); } catch { throw new Bad(`That is not a ${name} link`); }
+  if (kind === 'youtube' && (/^\/(watch|shorts|live|embed|playlist)\b/.test(u.pathname) || u.hostname === 'youtu.be')) throw new Bad('That is one video. Use the link of the YouTube channel');
+  if (!hosts.test(u.hostname) || u.port || u.username || u.pathname === '/') throw new Bad(`That is not a ${name} page link`);
+  const id = kind === 'facebook' && u.pathname === '/profile.php' ? u.searchParams.get('id') : null; if (u.pathname === '/profile.php' && !/^\d+$/.test(id ?? '')) throw new Bad(`That is not a ${name} page link`);
+  return `https://${/^(m|web)\./.test(u.hostname) ? u.hostname.replace(/^(m|web)\./, 'www.') : u.hostname}${u.pathname}${id ? `?id=${id}` : ''}`;
+};
 export const startsAt = (v) => {
   const s = String(v ?? '');
   if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d(:00)?(\+05:30)?$/.test(s)) throw new Bad('Date and time is not valid');

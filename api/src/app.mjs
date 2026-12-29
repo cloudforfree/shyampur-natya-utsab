@@ -220,6 +220,8 @@ ${message}
       if (s.posts.length >= 60) throw new Bad('Too many posts');
       s.posts.push({ id: `post-${randomUUID().slice(0, 8)}`, ...post }); await store.put({ pk: 'SETTINGS', sk: 'main', ...s }); return s;
     },
+    // The icons appear on every page as soon as a link is saved; an empty box takes that icon away.
+    'PUT /admin/social': async ({ body }) => { const s = await settings(); s.social = { facebook: r.social('facebook', body.facebook), youtube: r.social('youtube', body.youtube) }; await store.put({ pk: 'SETTINGS', sk: 'main', ...s }); return s.social; },
     // Organisers' mobiles. After asking for a ticket, a visitor can send WhatsApp or SMS to them, so everyone can see these.
     'POST /admin/phones': async ({ body }) => {
       const s = await settings(); const p = { name: r.text(body.name, 60, 'Name', true), phone: r.phone(body.phone) }; const others = (s.phones ?? []).filter((x) => x.phone !== p.phone);

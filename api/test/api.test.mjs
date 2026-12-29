@@ -224,6 +224,14 @@ test('a drama has a writer, a director and any other people', async () => {
   const s = (await add([{ postBn: 'আলো', nameEn: 'X', evil: 1 }])).body; assert.equal(s.writerBn, 'লেখক'); assert.equal(s.directorEn, 'Director'); assert.deepEqual(s.crew, [{ postBn: 'আলো', postEn: '', nameBn: '', nameEn: 'X' }]);
   for (const bad of [[{ postBn: 'আলো' }], [{ nameBn: 'X' }], [null]]) assert.equal((await add(bad)).status, 400); assert.deepEqual((await add(undefined)).body.crew, []);
 });
+test('Facebook and YouTube icons', async () => {
+  const { call } = make(); const save = (facebook, youtube) => call('PUT /admin/social', { facebook, youtube }, 'a'); const seen = async () => (await call('GET /site')).body.settings.social; assert.equal(await seen(), undefined);
+  assert.equal((await call('PUT /admin/social', { facebook: 'https://facebook.com/x' }, 'u')).status, 401); assert.equal((await call('PUT /admin/social', { facebook: 'https://facebook.com/x' })).status, 401);
+  await save(' https://m.facebook.com/shyampur?mibextid=abc ', 'youtube.com/@shyampur?si=1'); assert.deepEqual(await seen(), { facebook: 'https://www.facebook.com/shyampur', youtube: 'https://youtube.com/@shyampur' });
+  await save('https://www.facebook.com/profile.php?id=6155&ref=x', ''); assert.deepEqual(await seen(), { facebook: 'https://www.facebook.com/profile.php?id=6155', youtube: '' });
+  for (const u of ['javascript:alert(1)', 'https://facebook.com.evil.com/x', 'https://evil.com/facebook.com', 'https://facebook.com', 'https://a@facebook.com/x', 'https://facebook.com/profile.php', 'nonsense']) assert.equal((await save(u, '')).status, 400, u);
+  for (const u of ['https://youtu.be/abcdefghijk', 'https://www.youtube.com/watch?v=abcdefghijk', 'https://facebook.com/x', 'https://youtube.com/']) assert.equal((await save('', u)).status, 400, u); assert.equal((await seen()).facebook, 'https://www.facebook.com/profile.php?id=6155');
+});
 test('admins choose the mobiles that visitors can WhatsApp', async () => {
   const { call } = make(); const add = (phone, name = 'A') => call('POST /admin/phones', { name, phone }, 'a'); const seen = async () => (await call('GET /site')).body.settings.phones ?? []; assert.deepEqual(await seen(), []);
   assert.equal((await add('123')).body.error, 'phone'); assert.equal((await add('9876543210', ' ')).status, 400); await add('+91 98765 43210'); await add('9876543210', 'B'); assert.deepEqual(await seen(), [{ name: 'B', phone: '9876543210' }]);
