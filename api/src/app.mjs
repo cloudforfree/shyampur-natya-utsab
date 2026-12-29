@@ -283,7 +283,7 @@ ${message}
       const s = await settings(); const old = id === 'new' ? null : await store.get('TEAM', r.id(id));
       if (id !== 'new' && !old) throw new Bad('Not found', 404);
       const m = { id: old?.id ?? randomUUID(), nameBn: r.text(body.nameBn, 80, 'Name (Bangla)', true), nameEn: r.text(body.nameEn, 80, 'Name (English)', true),
-        post: r.oneOf(body.post, s.posts.map((p) => p.id), 'Post'), photo: r.image(body.photo), order: old?.order ?? now() };
+        post: r.oneOf(body.post, s.posts.map((p) => p.id), 'Post'), photo: r.image(body.photo), ...r.reach(body), order: old?.order ?? now() };
       await store.put({ pk: 'TEAM', sk: m.id, ...m }); return m;
     },
     'POST /admin/team/:id/up': async ({ id }) => {
