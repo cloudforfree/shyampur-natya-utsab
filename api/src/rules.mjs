@@ -4,7 +4,7 @@ export class Bad extends Error { constructor(message, status = 400) { super(mess
 export const PRICE_TYPES = ['general', 'adult', 'kids', 'senior', 'student', 'guardian', 'family', 'family-2-2', 'family-2-3', 'family-3-2', 'family-4-2', 'family-4-4'];
 /** Ticket requests for a drama stay open this long after it starts. site/lib.js has the same number. */
 export const GRACE = 15 * 60_000;
-export const REQUEST_STATUS = ['new', 'called', 'confirmed', 'cancelled'];
+export const REQUEST_STATUS = ['new', 'called', 'confirmed'];
 export const OFFER_KINDS = ['sponsor', 'donate', 'volunteer'];
 
 const both = (...names) => names.flatMap((n) => [`${n}Bn`, `${n}En`]);
@@ -16,6 +16,7 @@ export const PAGE_FIELDS = {
   vision: ['image', ...both('line', 'more')],
   privacy: both('body'),
   terms: both('body'),
+  etiquette: both('body'),
 };
 
 export const text = (v, max, name, required = false) => {
@@ -56,6 +57,9 @@ export const image = (v) => {
   if (s && !/^\/(media|assets)\/[\w./-]+$/.test(s)) throw new Bad('Image is not valid');
   return s;
 };
+/** A video file that an admin uploaded. */
+export const MAX_VIDEO = 200 * 1024 * 1024;
+export const videoFile = (v) => { const s = text(v, 200, 'Video'); if (s && !/^\/media\/[0-9a-f-]{36}\.(mp4|webm)$/.test(s)) throw new Bad('Video is not valid'); return s; };
 /** Any usual YouTube link becomes its 11-character id. */
 export const youtube = (v) => {
   const s = text(v, 300, 'YouTube link');

@@ -11,7 +11,7 @@ const make = ({ environment = 'live', at = before } = {}) => {
   const clock = { at }; const store = memoryStore(); const calls = []; const mails = [];
   const app = createApp({ store, now: () => clock.at, config: { environment, region: 'x', clientId: 'c' },
     auth: async (h) => ({ 'a': { id: 'A', name: '', email: 'a@x.in', admin: true }, 's': { id: 'S', name: '', email: 's@x.in', admin: true, superadmin: true }, 'u': { id: 'U', name: 'রীতা', email: 'u@x.in', admin: false }, 'v': { id: 'V', name: 'V', email: 'v@x.in', admin: false } })[h] ?? null,
-    media: { save: async (...a) => calls.push(a), remove: async (p) => calls.push(['remove', p]) },
+    media: { place: async (...a) => { calls.push(['place', ...a]); return 'https://put'; }, save: async (...a) => calls.push(a), remove: async (p) => calls.push(['remove', p]) },
     people: { list: async () => [], invite: async (e) => calls.push(['invite', e]), remove: async (e) => calls.push(['gone', e]) },
     notify: { list: async () => mails, add: async (email) => { calls.push(['ask', email]); if (!mails.some((m) => m.email === email)) mails.push({ email, id: email, state: 'waiting' }); }, confirm: async (t) => calls.push(['confirm', t]), remove: async (id) => { calls.push(['unsubscribe', id]); mails.splice(mails.findIndex((m) => m.id === id), 1); }, send: async (...a) => { if (mails.broken) throw new Error('sns'); calls.push(['mail', ...a]); } },
     testSite: environment === 'live' ? { get: async () => true, set: async (on) => calls.push(['test', on]) } : null });
@@ -33,7 +33,7 @@ test('ticket request is saved, and private to admins', async () => {
 });
 test('personal details expire, and admins editing them does not stop that', async () => {
   const { call, store } = make(); await call('POST /requests', ask); await call('POST /offers', { kind: 'volunteer', name: 'ক', phone: '9876543210' });
-  const [q] = (await call('GET /admin/requests', null, 'a')).body; await call(`PUT /admin/requests/${q.id}`, { status: 'called', seat: 'B-12' }, 'a');
+  const [q] = (await call('GET /admin/requests', null, 'a')).body; await call(`PUT /admin/requests/${q.id}`, { status: 'called' }, 'a');
   assert.equal((await store.list('REQUEST'))[0].ttl, Date.parse('2027-01-11T17:30:00+05:30') / 1000 + 182 * 86400); assert.ok((await store.list('OFFER'))[0].ttl > before / 1000);
 });
 test('requests stop at the start time, and when the switch is off', async () => {
@@ -61,7 +61,7 @@ test('test site is open to visitors, but its admin area is not', async () => {
 });
 test('every admin route needs an admin', async () => {
   const { call } = make();
-  for (const x of ['GET /admin/me', 'GET /admin/test-site', 'PUT /admin/settings', 'POST /admin/posts', 'PUT /admin/test-site', 'PUT /admin/pages/home', 'PUT /admin/years/2028', 'POST /admin/shows', 'PUT /admin/shows/a', 'DELETE /admin/shows/a', 'POST /admin/photos', 'DELETE /admin/photos/a', 'PUT /admin/team/new', 'POST /admin/team/a/up', 'DELETE /admin/team/a', 'POST /admin/upload', 'GET /admin/requests', 'GET /admin/offers', 'GET /admin/people', 'POST /admin/people', 'POST /admin/people/remove', 'GET /admin/notify', 'POST /admin/notify', 'POST /admin/notify/confirm', 'POST /admin/notify/remove', 'PUT /admin/shows/a/requests', 'PUT /admin/years/2027/sponsor', 'GET /admin/comments', 'PUT /admin/comments/a', 'DELETE /admin/comments/a'])
+  for (const x of ['GET /admin/me', 'GET /admin/test-site', 'PUT /admin/settings', 'POST /admin/posts', 'PUT /admin/test-site', 'PUT /admin/pages/home', 'PUT /admin/years/2028', 'POST /admin/shows', 'PUT /admin/shows/a', 'DELETE /admin/shows/a', 'POST /admin/photos', 'DELETE /admin/photos/a', 'PUT /admin/team/new', 'POST /admin/team/a/up', 'DELETE /admin/team/a', 'POST /admin/upload', 'POST /admin/upload/video', 'DELETE /admin/requests/a', 'GET /admin/requests', 'GET /admin/offers', 'GET /admin/people', 'POST /admin/people', 'POST /admin/people/remove', 'GET /admin/notify', 'POST /admin/notify', 'POST /admin/notify/confirm', 'POST /admin/notify/remove', 'PUT /admin/shows/a/requests', 'PUT /admin/years/2027/sponsor', 'GET /admin/comments', 'PUT /admin/comments/a', 'DELETE /admin/comments/a'])
     for (const who of [undefined, 'u']) assert.equal((await call(x, x.startsWith('GET') ? null : {}, who)).status, 401, x);
 });
 test('only the super admin manages admins', async () => {
@@ -142,11 +142,12 @@ test('comments can be switched off, and one place cannot flood them', async () =
 test('people see their own ticket requests, and guests can still ask', async () => {
   const { call } = make(); await call('POST /requests', ask); await call('POST /requests', ask, 'u'); const mine = async (w) => (await call('GET /my/account', null, w)).body.requests;
   assert.equal((await call('GET /my/account')).status, 401); assert.equal((await mine('u')).length, 1); assert.equal((await mine('v')).length, 0);
-  const id = (await mine('u'))[0].id; await call(`PUT /admin/requests/${id}`, { seat: 'B-12' }, 'a'); assert.equal((await mine('u'))[0].seat, ''); await call(`PUT /admin/requests/${id}`, { status: 'confirmed' }, 'a'); assert.equal((await mine('u'))[0].seat, 'B-12');
+  const id = (await mine('u'))[0].id; await call(`PUT /admin/requests/${id}`, { status: 'confirmed', seat: 'B-12' }, 'a'); assert.equal((await mine('u'))[0].status, 'confirmed'); assert.equal('seat' in (await mine('u'))[0], false);
+  assert.equal((await call(`PUT /admin/requests/${id}`, { status: 'cancelled' }, 'a')).status, 400); assert.equal((await call(`DELETE /admin/requests/${id}`, null, 'u')).status, 401); assert.equal((await call(`DELETE /admin/requests/${id}`, null, 'a')).status, 200); assert.equal((await mine('u')).length, 0); // phoned to cancel
 });
 test('old legal drafts are updated, edited ones are left alone', async () => {
   const { store } = make(); const { terms, oldDrafts } = await import('../src/legal.mjs'); const { createHash } = await import('node:crypto');
-  const old = terms.bodyEn.replace('An admin may check a comment before it appears, and', 'An admin reads every comment before it appears, and').replace('Tickets cannot be cancelled on this website. If you cannot come, phone', 'To cancel a ticket this year, phone').replace('close 15 minutes after it starts', 'close when it starts');
+  const old = terms.bodyEn.replace('An admin may check a comment before it appears, and', 'An admin reads every comment before it appears, and').replace('## If you cannot come\nPlease phone', '## Cancelling\nTo cancel a ticket this year, phone').replace('contact you and confirm it.', 'phone you with your ticket and seat number.').replace('The organisers decide where everyone sits.', 'The organisers assign seat numbers.').replace('close 15 minutes after it starts', 'close when it starts');
   assert.ok(oldDrafts.terms.bodyEn.includes(createHash('sha256').update(old).digest('hex').slice(0, 16)));
   await store.put({ pk: 'SETTINGS', sk: 'main', posts: [] }); await store.put({ pk: 'PAGE', sk: 'terms', bodyEn: old, bodyBn: 'আমাদের' });
   const app = createApp({ store, auth: async () => null, config: {} }); const p = (await app({ method: 'GET', path: '/site' })).body.pages.terms; assert.equal(p.bodyEn, terms.bodyEn); assert.equal(p.bodyBn, 'আমাদের');
@@ -194,4 +195,18 @@ test('each year has its own "Powered by", and saving the year text keeps it', as
 test('a sponsor that admins changed on the old Home form moves to 2027', async () => {
   const { store } = make(); await store.put({ pk: 'SETTINGS', sk: 'main', posts: [] }); await store.put({ pk: 'PAGE', sk: 'home', sponsorBn: 'ক', sponsorEn: 'K' }); await store.put({ pk: 'YEAR', sk: '2027', year: '2027', published: true, editionBn: 'চ' });
   const app = createApp({ store, auth: async () => null, config: {} }); const y = (await app({ method: 'GET', path: '/site' })).body.years[0]; assert.equal(y.sponsorEn, 'K'); assert.equal(y.sponsorLogo, '/assets/sponsor.jpg'); assert.equal(y.editionBn, 'চ');
+});
+test('an uploaded video needs its cover, and both files go when it is removed', async () => {
+  const { call, calls } = make(); const ask4 = (type, size) => call('POST /admin/upload/video', { type, size }, 'a'); const v = (await ask4('video/mp4', 5e6)).body; assert.match(v.file, /^\/media\/[0-9a-f-]{36}\.mp4$/); assert.equal(v.url, 'https://put'); assert.deepEqual(calls.at(-1).slice(2), ['video/mp4', 5e6]);
+  for (const [t, n] of [['text/html', 5], ['image/svg+xml', 5], ['video/mp4', 0], ['video/mp4', 3e8], ['video/mp4', 'x']]) assert.equal((await ask4(t, n)).status, 400);
+  const add = (b) => call('POST /admin/photos', { year: '2026', ...b }, 'a'); for (const b of [{}, { file: v.file }, { file: 'https://x/y.mp4', src: '/media/a.jpg' }, { video: 'https://youtu.be/abcdefghijk', src: '/media/a.jpg' }]) assert.equal((await add(b)).status, 400);
+  const p = (await add({ file: v.file, src: '/media/a.jpg', captionBn: 'ক'.repeat(2000) })).body; assert.equal((await call('GET /site')).body.photos[0].file, v.file); await call(`DELETE /admin/photos/${p.id}`, null, 'a'); assert.deepEqual(calls.filter((c) => c[0] === 'remove').map((c) => c[1]).sort(), [v.file, '/media/a.jpg'].sort());
+});
+test('admins write the hall etiquette', async () => {
+  const { call } = make(); assert.equal((await call('GET /site')).body.pages.etiquette, undefined); await call('PUT /admin/pages/etiquette', { bodyBn: '## মোবাইল\nবন্ধ রাখুন' }, 'a'); assert.match((await call('GET /site')).body.pages.etiquette.bodyBn, /বন্ধ/);
+});
+test('the one-time upload address is signed as Amazon documents it', async () => {
+  const { presignPut } = await import('../src/presign.mjs'); // checked against Amazon's own library when it was written
+  const url = presignPut({ bucket: 'snu-test-media-1', region: 'ap-south-1', key: 'media/a.mp4', type: 'video/mp4', size: 123, credentials: { accessKeyId: 'AKID', secretAccessKey: 'SECRET', sessionToken: 'a+b/c=' }, at: new Date('2027-01-01T00:00:00Z') });
+  assert.equal(new URL(url).searchParams.get('X-Amz-SignedHeaders'), 'content-length;content-type;host'); assert.equal(new URL(url).searchParams.get('X-Amz-Signature'), '9838aa7af10a810014cfc95bfe1a1641b1a797bc87ac87823596c965edd97268');
 });
