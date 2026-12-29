@@ -2,7 +2,7 @@ import { $, api, html, lang, raw, toast } from './lib.js';
 import { app, forget, go, postName, reload } from './app.js';
 
 let box; let me; let edit = {}; let tab;
-const TABS = [['overview', 'Overview'], ['programmes', 'Programmes'], ['gallery', 'Gallery'], ['team', 'Our team'], ['pages', 'Page text'], ['requests', 'Requests and seats'], ['offers', 'Offers of support'], ['comments', 'Comments']];
+const TABS = [['overview', 'Overview'], ['programmes', 'Add Programmes'], ['gallery', 'Gallery'], ['team', 'Our team'], ['pages', 'Page text'], ['requests', 'Requests and seats'], ['offers', 'Offers of support'], ['comments', 'Comments']];
 const sel = (on) => (on ? raw('selected') : '');
 const f = (label, name, value = '', more = '') => html`<label class="field"><span>${label}</span><input name="${name}" value="${value}" ${raw(more)}></label>`;
 const area = (label, name, value = '') => html`<label class="field"><span>${label}</span><textarea name="${name}" maxlength="4000">${value}</textarea></label>`;
@@ -11,8 +11,8 @@ const photo = (label, name, value, w = '') => html`<div class="pick" data-photo=
 const switchBox = (key, title, on, text, disabled) => html`<section class="card stack s"><div class="row between" style="flex-wrap:nowrap"><h2>${title}</h2><button class="switch" role="switch" aria-checked="${String(!!on)}" aria-label="${title}" data-switch="${key}" ${disabled ? raw('disabled') : ''}><i></i></button></div><p class="soft">${text}</p></section>`;
 const act = (label, name, id, cls = 'line') => html`<button type="button" class="btn sm ${cls}" data-act="${name}" data-id="${id}">${label}</button>`;
 const when = (iso) => new Date(iso).toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
-const TYPES = { general: 'General', adult: 'Adult', kids: 'Kids', senior: 'Senior', family: 'Family', student: 'Student', guardian: 'Guardian' };
-const priceRow = (p = { type: 'general', price: '', seats: '' }) => html`<div class="row end" data-price><label class="field"><span>Ticket type</span><select data-k="type">${Object.entries(TYPES).map(([k, l]) => html`<option value="${k}" ${sel(k === p.type)}>${l}</option>`)}</select></label><label class="field"><span>Price (₹)</span><input data-k="price" inputmode="numeric" value="${p.price}"></label><label class="field"><span>Seats</span><input data-k="seats" inputmode="numeric" value="${p.seats}"></label><button type="button" class="btn line sm" data-act="dropPrice">Remove</button></div>`;
+const TYPES = { general: 'General', kids: 'Children', adult: 'Adult', senior: 'Senior', student: 'Student', guardian: 'Guardian', family: 'Family', 'family-2-2': 'Family 2+2', 'family-2-3': 'Family 2+3', 'family-3-2': 'Family 3+2', 'family-4-2': 'Family 4+2', 'family-4-4': 'Family 4+4' };
+const priceRow = (p = { type: 'general', price: '', seats: '' }) => html`<div class="row end" data-price><label class="field"><span>Category</span><select data-k="type">${Object.entries(TYPES).map(([k, l]) => html`<option value="${k}" ${sel(k === p.type)}>${l}</option>`)}${(app.data.settings.categories ?? []).map((c) => html`<option value="${c.id}" ${sel(c.id === p.type)}>${c.nameEn} (${c.nameBn})</option>`)}<option value="new">New category…</option></select></label><div class="row end grow" data-newcat hidden><label class="field"><span>New category (Bangla)</span><input data-k="nameBn" maxlength="60" placeholder="ফ্যামিলি ৩+৩"></label><label class="field"><span>New category (English)</span><input data-k="nameEn" maxlength="60" placeholder="Family 3+3"></label></div><label class="field"><span>Price (₹)</span><input data-k="price" inputmode="numeric" value="${p.price}"></label><label class="field"><span>Seats (if you know)</span><input data-k="seats" inputmode="numeric" value="${p.seats || ''}"></label><button type="button" class="btn line sm" data-act="dropPrice">Remove</button></div>`;
 const yearSelect = (years, y) => html`<label class="field"><span>Year</span><select data-pickyear>${years.map((x) => html`<option ${sel(x.year === y)}>${x.year}</option>`)}</select></label>`;
 const err = html`<p class="error" role="alert" hidden></p>`;
 
@@ -28,16 +28,21 @@ const views = {
   },
   async programmes() {
     const years = await api('GET', '/admin/years'); const y = years.find((x) => x.year === edit.year) ?? years[0]; edit.year = y.year; const shows = app.data.shows.filter((s) => s.year === y.year); const s = app.data.shows.find((x) => x.id === edit.show);
-    return html`<h1>Programmes</h1><div class="row end between">${yearSelect(years, y.year)}<form class="row end" data-save="year">${f('New year', 'year', '', 'inputmode="numeric" placeholder="2028" required pattern="20[0-9][0-9]"')}<button class="btn">Create new year</button>${err}</form></div>
-      <form class="card stack" data-save="yearText"><h2>About ${y.year}</h2>${pair('About this year', 'about', y, true)}<label class="row"><input type="checkbox" name="published" style="width:24px;min-height:24px" ${y.published ? raw('checked') : ''}> Show ${y.year} in the website menus</label>${err}<div><button class="btn">Save</button></div></form>
-      <section><h2>Shows in ${y.year}</h2>${shows.map((x) => html`<div class="item-row">${x.poster && html`<img class="thumb" src="${x.poster}" alt="">`}<div class="grow"><b>${x.titleBn}</b><div class="dim">${when(x.startsAt)}, ${x.groupBn}</div></div><span class="soft">${x.trailer ? 'Trailer added' : 'No trailer yet'}</span>${act('Edit', 'editShow', x.id)}${act('Remove', 'removeShow', x.id)}</div>`)}${!shows.length && html`<p class="soft">No shows yet.</p>`}</section>
-      <form class="card stack" data-save="show" id="edit"><h2>${s ? `Edit ${s.titleBn}` : `Add a show to ${y.year}`}</h2><div class="row" style="align-items:flex-start">${photo('Choose poster', 'poster', s?.poster)}<div class="stack grow" style="flex-basis:300px">${pair('Show name', 'title', s)}${pair('Theatre group', 'group', s)}<div class="row end">${f('Date and time (India)', 'startsAt', s?.startsAt.slice(0, 16), 'type="datetime-local" required')}${f('YouTube trailer link', 'trailer', s?.trailer && `https://youtu.be/${s.trailer}`, 'placeholder="https://youtu.be/…"')}</div>${pair('Note', 'note', s, true)}</div></div>
-      <h3>Ticket prices</h3><div class="stack" data-prices>${(s?.prices ?? [undefined]).map((p) => priceRow(p))}</div><div>${act('Add a price', 'addPrice', '')}</div><p class="soft">The ticket button disappears by itself at the show’s start time.</p>${err}<div class="row"><button class="btn">${s ? 'Save changes' : 'Publish show'}</button>${s && act('Cancel', 'cancelEdit', '')}</div></form>`;
+    const home = app.data.pages.home; const cats = app.data.settings.categories ?? [];
+    return html`<h1>Add Programmes</h1><form class="card stack" data-save="show" id="edit"><h2>${s ? `Edit ${s.titleBn}` : 'Add a drama'}</h2>${pair('Drama name', 'title', s)}${pair('Group name', 'group', s)}
+      <div class="row end">${f('Date', 'date', s?.startsAt.slice(0, 10), 'type="date" required')}${f('Time (India)', 'time', s?.startsAt.slice(11, 16), 'type="time" required')}</div>${pair('Venue', 'venue', s?.venueBn || s?.venueEn ? s : home)}
+      <h3>Ticket prices</h3><div class="stack" data-prices>${(s?.prices ?? [undefined]).map((p) => priceRow(p))}</div><div>${act('Add another price', 'addPrice', '')}</div>
+      <h3>Picture of the drama</h3>${photo('Choose picture', 'poster', s?.poster)}${f('YouTube link of the trailer', 'trailer', s?.trailer && `https://youtu.be/${s.trailer}`, 'placeholder="https://youtu.be/…"')}${pair('Note (optional)', 'note', s, true)}
+      <p class="soft">The date decides the festival year. “This year’s programme” on the home page always shows the newest year that has a drama.</p>${err}<div class="row"><button class="btn">${s ? 'Save changes' : 'Publish drama'}</button>${s && act('Cancel', 'cancelEdit', '')}</div></form>
+      <section class="stack"><div class="row end between"><h2>Dramas in ${y.year}</h2>${yearSelect(years, y.year)}</div><div>${shows.map((x) => html`<div class="item-row">${x.poster && html`<img class="thumb" src="${x.poster}" alt="">`}<div class="grow"><b>${x.titleBn}</b><div class="dim">${when(x.startsAt)}, ${x.groupBn}</div></div><span class="soft">${x.trailer ? 'Trailer added' : 'No trailer yet'}</span>${act('Edit', 'editShow', x.id)}${act('Remove', 'removeShow', x.id)}</div>`)}${!shows.length && html`<p class="soft">No dramas yet.</p>`}</div></section>
+      <section class="stack"><h2>Festival years</h2><form class="card stack" data-save="yearText"><h3>About ${y.year}</h3>${pair('Which year of the festival', 'edition', y)}${pair('About this year', 'about', y, true)}<label class="row"><input type="checkbox" name="published" style="width:24px;min-height:24px" ${y.published ? raw('checked') : ''}> Show ${y.year} on the website</label>${err}<div><button class="btn">Save</button></div></form>
+      <form class="row end" data-save="year">${f('Add a year without dramas, for its photos', 'year', '', 'inputmode="numeric" placeholder="2023" required pattern="20[0-9][0-9]"')}<button class="btn line">Create year</button>${err}</form></section>
+      ${cats.length > 0 && html`<section><h2>Your own ticket categories</h2>${cats.map((c) => html`<div class="item-row"><div class="grow">${c.nameBn} (${c.nameEn})</div>${act('Remove', 'removeCategory', c.id)}</div>`)}</section>`}`;
   },
   async gallery() {
     const years = await api('GET', '/admin/years'); const y = years.find((x) => x.year === edit.year) ?? years[0]; edit.year = y.year; const list = app.data.photos.filter((p) => p.year === y.year);
     return html`<h1>Gallery</h1><div class="row end">${yearSelect(years, y.year)}<label class="btn">Upload photos<input type="file" accept="image/*" multiple hidden data-gallery></label></div><form class="row end" data-save="video">${f('Add a YouTube video', 'video', '', 'placeholder="https://youtu.be/…" required')}<button class="btn line">Add video</button>${err}</form>
-      <div class="photos">${list.map((p) => html`<form class="card stack s" data-save="caption" data-id="${p.id}"><img src="${p.src || `https://i.ytimg.com/vi/${p.video}/hqdefault.jpg`}" alt="" loading="lazy">${f('Description (Bangla)', 'captionBn', p.captionBn)}${f('Description (English)', 'captionEn', p.captionEn)}${err}<div class="row"><button class="btn sm">Save</button>${act('Remove', 'removePhoto', p.id)}</div></form>`)}</div>${!list.length && html`<p class="soft">No photos for ${y.year} yet. The description of the year is under Programmes.</p>`}`;
+      <div class="photos">${list.map((p) => html`<form class="card stack s" data-save="caption" data-id="${p.id}"><img src="${p.src || `https://i.ytimg.com/vi/${p.video}/hqdefault.jpg`}" alt="" loading="lazy">${f('Description (Bangla)', 'captionBn', p.captionBn)}${f('Description (English)', 'captionEn', p.captionEn)}${err}<div class="row"><button class="btn sm">Save</button>${act('Remove', 'removePhoto', p.id)}</div></form>`)}</div>${!list.length && html`<p class="soft">No photos for ${y.year} yet. The description of the year is under Add Programmes, Festival years.</p>`}`;
   },
   async team() {
     const { team, settings: { posts } } = app.data; const m = team.find((x) => x.id === edit.member);
@@ -49,10 +54,10 @@ const views = {
     const names = { contact: 'Contact us', support: 'Support', about: 'About us', vision: 'Vision', home: 'Home', privacy: 'Privacy policy', terms: 'Terms and conditions' }; const k = edit.page ?? 'contact'; const p = app.data.pages[k];
     const form = { contact: () => html`<div class="row end">${f('Phone number', 'phone', p.phone)}${f('WhatsApp number', 'whatsapp', p.whatsapp)}${f('Email', 'email', p.email, 'type="email"')}</div>${pair('Calling hours', 'hours', p)}${pair('How to cancel a ticket', 'cancel', p, true)}`,
       support: () => html`${pair('Sponsorship', 'sponsor', p, true)}${pair('Donations', 'donate', p, true)}${pair('Volunteering', 'volunteer', p, true)}`,
-      about: () => html`${photo('Choose photo', 'image', p.image)}${pair('Our story', 'story', p, true)}<p class="soft">What happened in each year is under Programmes.</p>`,
+      about: () => html`${photo('Choose photo', 'image', p.image)}${pair('Our story', 'story', p, true)}<p class="soft">What happened in each year is under Add Programmes, Festival years.</p>`,
       vision: () => html`${photo('Choose photo', 'image', p.image)}${pair('Vision in one sentence', 'line', p)}${pair('More about it', 'more', p, true)}`,
       ...Object.fromEntries(['privacy', 'terms'].map((x) => [x, () => html`<p class="soft">Start a line with ## to make it a heading.</p>${['Bn', 'En'].map((l) => html`<label class="field"><span>${l === 'Bn' ? 'Bangla' : 'English'}</span><textarea name="body${l}" rows="16" maxlength="20000">${p[`body${l}`]}</textarea></label>`)}`])),
-      home: () => html`${pair('Which year of the festival', 'edition', p)}${pair('Dates', 'dates', p)}${pair('Venue', 'venue', p)}${pair('Sponsor name', 'sponsor', p)}${pair('Sponsor address', 'sponsorAddress', p)}` }[k]();
+      home: () => html`${pair('Usual venue', 'venue', p)}${pair('Sponsor name', 'sponsor', p)}${pair('Sponsor address', 'sponsorAddress', p)}` }[k]();
     return html`<h1>Page text</h1><p class="soft">Pick a page, fill in the form and publish. No code change is needed. If one language is empty, visitors see the other.</p><div class="row">${Object.entries(names).map(([id, l]) => html`<button type="button" class="btn line sm" data-act="page" data-id="${id}" aria-pressed="${String(id === k)}">${l}</button>`)}</div><form class="card stack" data-save="page" data-id="${k}">${form}${err}<div><button class="btn">Publish</button></div></form>`;
   },
   async requests() {
@@ -95,8 +100,9 @@ const SAVE = {
   year: async (v) => { if (app.data.years.some((y) => y.year === v.year)) throw new Error('That year is already there'); await api('PUT', `/admin/years/${v.year}`, {}); edit.year = v.year; await saved(`${v.year} created`); },
   yearText: async (v) => { await api('PUT', `/admin/years/${edit.year}`, { ...v, published: v.published === 'on' }); await saved(); },
   show: async (v, form) => {
-    const prices = [...form.querySelectorAll('[data-price]')].map((r) => Object.fromEntries([...r.querySelectorAll('[data-k]')].map((i) => [i.dataset.k, i.value.trim()]))).filter((p) => p.price !== '' || p.seats !== '');
-    await api(edit.show ? 'PUT' : 'POST', `/admin/shows${edit.show ? `/${edit.show}` : ''}`, { ...v, year: edit.year, prices }); edit.show = null; await saved('Show published');
+    const rows = [...form.querySelectorAll('[data-price]')].map((r) => Object.fromEntries([...r.querySelectorAll('[data-k]')].map((i) => [i.dataset.k, i.value.trim()]))).filter((p) => p.price !== '' || p.seats !== '' || p.type === 'new'); const prices = [];
+    for (const { nameBn, nameEn, ...p } of rows) { if (p.price === '') throw new Error('Type a price for every category, or remove it'); prices.push(p.type === 'new' ? { ...p, type: (await api('POST', '/admin/categories', { nameBn, nameEn })).id } : p); }
+    const { date, time, ...rest } = v; const s = await api(edit.show ? 'PUT' : 'POST', `/admin/shows${edit.show ? `/${edit.show}` : ''}`, { ...rest, startsAt: `${date}T${time}`, prices }); edit = { year: s.year }; await saved('Drama published');
   },
   video: async (v) => { await api('POST', '/admin/photos', { year: edit.year, ...v }); await saved(); },
   caption: async (v, form) => { await api('PUT', `/admin/photos/${form.dataset.id}`, v); await saved(); },
@@ -107,10 +113,11 @@ const SAVE = {
 const sure = (what) => confirm(`Remove ${what}? This cannot be undone.`);
 const ACT = {
   signOut: async () => { forget(); await go('/', true); },
+  removeCategory: async (id) => { if (sure('this category')) { await api('DELETE', `/admin/categories/${id}`); await saved('Removed'); } },
   removeAdmin: async (id) => { if (sure(id)) { await api('POST', '/admin/people/remove', { email: id }); await saved('Removed'); } },
   editShow: async (id) => { edit.show = id; await draw(); $('#edit').scrollIntoView(); }, editMember: async (id) => { edit.member = id; await draw(); $('#edit').scrollIntoView(); },
   cancelEdit: async () => { edit.show = edit.member = null; await draw(); },
-  removeShow: async (id) => { if (sure('this show')) { await api('DELETE', `/admin/shows/${id}`); await saved('Removed'); } }, removePhoto: async (id) => { if (sure('this photo')) { await api('DELETE', `/admin/photos/${id}`); await saved('Removed'); } }, removeMember: async (id) => { if (sure('this person')) { await api('DELETE', `/admin/team/${id}`); await saved('Removed'); } },
+  removeShow: async (id) => { if (sure('this drama')) { await api('DELETE', `/admin/shows/${id}`); await saved('Removed'); } }, removePhoto: async (id) => { if (sure('this photo')) { await api('DELETE', `/admin/photos/${id}`); await saved('Removed'); } }, removeMember: async (id) => { if (sure('this person')) { await api('DELETE', `/admin/team/${id}`); await saved('Removed'); } },
   addPrice: async () => { $('[data-prices]').insertAdjacentHTML('beforeend', priceRow()); }, dropPrice: async (_, b) => b.closest('[data-price]').remove(),
   up: async (id) => { await api('POST', `/admin/team/${id}/up`, {}); await saved('Moved'); }, page: async (id) => { edit.page = id; await draw(); },
   approve: async (id) => { await api('PUT', `/admin/comments/${id}`, { status: 'approved' }); await saved('Approved'); }, hide: async (id) => { await api('PUT', `/admin/comments/${id}`, { status: 'hidden' }); await saved('Hidden'); }, dropComment: async (id) => { if (sure('this comment')) { await api('DELETE', `/admin/comments/${id}`); await saved('Removed'); } },
@@ -130,6 +137,7 @@ document.addEventListener('click', (e) => {
 document.addEventListener('change', (e) => {
   const el = e.target; if (!box?.contains(el)) return; const d = el.dataset;
   if ('pickyear' in d) { edit = { year: el.value }; guard(draw)(); }
+  if (d.k === 'type') $('[data-newcat]', el.closest('[data-price]')).hidden = el.value !== 'new';
   if ('filter' in d) { edit.filter = el.value; guard(draw)(); }
   if (d.status || d.seat) guard(async () => { await api('PUT', `/admin/requests/${d.status ?? d.seat}`, d.status ? { status: el.value } : { seat: el.value }); toast('Saved'); })();
   if ('width' in d && el.files[0]) guard(async () => { toast('Uploading…'); const src = await upload(el.files[0], Number(d.width)); const p = el.closest('[data-photo]'); $('input[type=hidden]', p).value = src; const i = $('img', p); i.src = src; i.hidden = false; toast('Photo ready. Now save the form.'); })();

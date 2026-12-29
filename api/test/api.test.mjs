@@ -69,7 +69,7 @@ test('only the super admin manages admins', async () => {
 });
 test('admin adds a year, a show, team, photo and page text', async () => {
   const { call } = make(); const A = 'a';
-  assert.equal((await call('POST /admin/shows', { year: '2028', titleBn: 'ক', titleEn: 'New Play', startsAt: '2028-01-08T17:30' }, A)).status, 400);
+  assert.equal((await call('POST /admin/shows', { titleBn: 'ক', titleEn: 'New Play' }, A)).status, 400);
   await call('PUT /admin/years/2028', { aboutBn: 'নতুন' }, A);
   const s = (await call('POST /admin/shows', { year: '2028', titleBn: 'ক', titleEn: 'New Play', startsAt: '2028-01-08T17:30', trailer: 'https://www.youtube.com/watch?v=abcdefghijk&t=3', prices: [{ type: 'kids', price: '50', seats: 10 }] }, A)).body;
   assert.equal(s.id, 'new-play'); assert.equal(s.trailer, 'abcdefghijk'); assert.equal(s.prices[0].price, 50);
@@ -141,4 +141,20 @@ test('old legal drafts are updated, edited ones are left alone', async () => {
   const old = terms.bodyEn.replace(/\n\n## Comments\n[^\n]*/, ''); assert.ok(createHash('sha256').update(old).digest('hex').startsWith(oldDrafts.terms.bodyEn));
   await store.put({ pk: 'SETTINGS', sk: 'main', posts: [] }); await store.put({ pk: 'PAGE', sk: 'terms', bodyEn: old, bodyBn: 'আমাদের' });
   const app = createApp({ store, auth: async () => null, config: {} }); const p = (await app({ method: 'GET', path: '/site' })).body.pages.terms; assert.equal(p.bodyEn, terms.bodyEn); assert.equal(p.bodyBn, 'আমাদের');
+});
+test('a drama dated 2028 starts the 2028 festival by itself', async () => {
+  const { call } = make(); const s = (await call('POST /admin/shows', { titleBn: 'ক', titleEn: 'K', startsAt: '2028-01-08T17:30', venueBn: 'মঞ্চ', prices: [{ type: 'family-2-2', price: '900', seats: '' }] }, 'a')).body;
+  assert.equal(s.year, '2028'); assert.equal(s.venueBn, 'মঞ্চ'); const y = (await call('GET /site')).body.years[0]; assert.equal(y.year, '2028'); assert.equal(y.published, true);
+  await call('PUT /admin/years/2028', { editionBn: 'পঞ্চম বর্ষ', published: false }, 'a'); await call('POST /admin/shows', { titleBn: 'খ', titleEn: 'Kh', startsAt: '2028-01-09T17:30' }, 'a');
+  const kept = (await call('GET /admin/years', null, 'a')).body[0]; assert.equal(kept.published, false); assert.equal(kept.editionBn, 'পঞ্চম বর্ষ');
+});
+test('admins make their own ticket categories', async () => {
+  const { call } = make(); const add = () => call('POST /admin/categories', { nameBn: 'ফ্যামিলি ৩+৩', nameEn: 'Family 3+3' }, 'a'); assert.equal((await call('POST /admin/categories', {}, 'u')).status, 401);
+  const c = (await add()).body; assert.equal((await add()).body.id, c.id); const show = (type) => call('POST /admin/shows', { titleBn: 'ক', titleEn: 'K', startsAt: '2028-01-08T17:30', prices: [{ type, price: 5 }] }, 'a');
+  assert.equal((await show('cat-nope')).status, 400); const s = (await show(c.id)).body; assert.equal((await call(`DELETE /admin/categories/${c.id}`, null, 'a')).status, 409);
+  await call(`DELETE /admin/shows/${s.id}`, null, 'a'); assert.equal((await call(`DELETE /admin/categories/${c.id}`, null, 'a')).status, 200); assert.equal((await call('GET /site')).body.settings.categories.length, 0);
+});
+test('"Fourth year" moves from the Home page to 2027 on a site that already runs', async () => {
+  const { store } = make(); await store.put({ pk: 'SETTINGS', sk: 'main', posts: [] }); await store.put({ pk: 'PAGE', sk: 'home', editionBn: 'চতুর্থ', editionEn: '4th' }); await store.put({ pk: 'YEAR', sk: '2027', year: '2027', published: true });
+  const app = createApp({ store, auth: async () => null, config: {} }); assert.equal((await app({ method: 'GET', path: '/site' })).body.years[0].editionBn, 'চতুর্থ');
 });

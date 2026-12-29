@@ -1,4 +1,4 @@
-import { $, api, auth, day, html, lang, loginError, mem, num, raw, say, setConfig, started, t, time, toast } from './lib.js';
+import { $, api, auth, dates, day, html, lang, loginError, mem, num, raw, say, setConfig, started, t, time, toast } from './lib.js';
 
 const app = { data: null, config: null, me: null, back: null }; export { app };
 const page = $('#page');
@@ -56,7 +56,10 @@ const card = (s) => html`<a class="show" href="/show/${s.id}">${poster(s)}<span 
 const video = (id, title, cover) => html`<button class="video" data-video="${id}" aria-label="${t('ভিডিও চালান', 'Play video')}: ${title}"><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy" data-cover="${cover ?? ''}">${play}</button>`;
 const byDay = (shows) => Object.entries(Object.groupBy ? Object.groupBy(shows, (s) => s.startsAt.slice(0, 10)) : shows.reduce((o, s) => ({ ...o, [s.startsAt.slice(0, 10)]: [...(o[s.startsAt.slice(0, 10)] ?? []), s] }), {}));
 const paras = (s) => s && html`<p class="soft pre">${s}</p>`;
-const TYPES = () => ({ general: '', adult: t('প্রাপ্তবয়স্ক', 'Adult'), kids: t('ছোটরা', 'Kids'), senior: t('প্রবীণ নাগরিক', 'Senior'), family: t('ফ্যামিলি', 'Family'), student: t('ছাত্র-ছাত্রী', 'Student'), guardian: t('অভিভাবক', 'Guardian') });
+const typeName = (id) => { const f = id.match(/^family-(\d)-(\d)$/); return f ? `${t('ফ্যামিলি', 'Family')} ${num(`${f[1]}+${f[2]}`)}` : TYPES()[id] ?? say(app.data.settings.categories?.find((c) => c.id === id), 'name'); };
+const TYPES = () => ({ general: t('সাধারণ', 'General'), adult: t('প্রাপ্তবয়স্ক', 'Adult'), kids: t('ছোটরা', 'Kids'), senior: t('প্রবীণ নাগরিক', 'Senior'), family: t('ফ্যামিলি', 'Family'), student: t('ছাত্র-ছাত্রী', 'Student'), guardian: t('অভিভাবক', 'Guardian') });
+const venueOf = (s) => say(s, 'venue') || say(app.data.pages.home, 'venue');
+// The newest festival year that has a drama in it: "this year" moves on by itself when next year's first drama is added.
 const current = () => app.data.years.find((y) => app.data.shows.some((s) => s.year === y.year))?.year ?? app.data.years[0]?.year;
 const field = (label, input) => html`<label class="field"><span>${label}</span>${input}</label>`;
 const trap = html`<label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>`;
@@ -95,25 +98,25 @@ const pickYear = (y, fallback) => app.data.years.find((x) => x.year === y) ?? ap
 
 const views = {
   home() {
-    const { shows, pages: { home: h }, settings } = app.data; const year = current(); const list = shows.filter((s) => s.year === year);
+    const { shows, pages: { home: h }, settings } = app.data; const year = current(); const list = shows.filter((s) => s.year === year); const about = app.data.years.find((y) => y.year === year);
     const trailer = list.find((s) => s.trailer && !started(s)) ?? list.find((s) => s.trailer);
-    return html`<div class="stack l"><section class="hero"><h1>${brand()} ${num(year ?? '')}</h1>${say(h, 'edition') && html`<div class="badge">${say(h, 'edition')}</div>`}<div class="when soft">${say(h, 'dates')}<br>${say(h, 'venue')}</div>${settings.requestsOpen && list.some((s) => !started(s)) && html`<a class="btn" href="/tickets">${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</a>`}</section>
+    return html`<div class="stack l"><section class="hero"><h1>${brand()} ${num(year ?? '')}</h1>${say(about, 'edition') && html`<div class="badge">${say(about, 'edition')}</div>`}<div class="when soft">${list.length > 0 && html`${dates(list[0].startsAt, list.at(-1).startsAt)}<br>`}${[...new Set(list.map(venueOf))].slice(0, 3).join(', ') || say(h, 'venue')}</div>${settings.requestsOpen && list.some((s) => !started(s)) && html`<a class="btn" href="/tickets">${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</a>`}</section>
     ${trailer && html`<section class="stack wide"><h2>${t('নতুন ট্রেলার', 'New trailer')}</h2>${video(trailer.trailer, say(trailer, 'title'), trailer.poster)}<a href="/show/${trailer.id}">${say(trailer, 'title')}</a></section>`}
     <section class="stack l"><h2>${t('এ বছরের অনুষ্ঠান', 'This year’s programme')}</h2>${list.length ? byDay(list).map(([d, l]) => html`<div class="day"><h3>${day(d)}</h3><div class="shows">${l.map(card)}</div></div>`) : soon()}</section></div>`;
   },
   show(id) {
     const s = app.data.shows.find((x) => x.id === id); if (!s) return views.missing();
-    const name = TYPES(); const plain = s.prices.every((p) => p.type === 'general');
+    const plain = s.prices.every((p) => p.type === 'general');
     const action = started(s) ? html`<p class="notice">${formError('started')}</p>` : !app.data.settings.requestsOpen ? html`<p class="notice">${formError('closed')}</p>`
       : html`<div data-ask><button class="btn full" data-showform>${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</button><div hidden>${requestForm(html`<input type="hidden" name="show" value="${s.id}">`)}</div></div>`;
     document.title = `${say(s, 'title')} | ${brand()}`;
     return html`<div class="stack"><a href="/archive/${s.year}">← ${t('সব নাটক', 'All plays')}</a><div class="two">${s.poster ? html`<img class="poster" src="${s.poster}" alt="${t(`${say(s, 'title')} নাটকের পোস্টার`, `${say(s, 'title')} poster`)}">` : ''}
-    <div class="stack"><div><h1>${say(s, 'title')}</h1><p class="dim">${say(s, 'group')}</p></div><dl class="facts"><dt>${t('তারিখ', 'Date')}</dt><dd>${day(s.startsAt)}</dd><dt>${t('সময়', 'Time')}</dt><dd>${time(s.startsAt)}</dd><dt>${t('স্থান', 'Venue')}</dt><dd>${say(app.data.pages.home, 'venue')}</dd></dl>${paras(say(s, 'note'))}
+    <div class="stack"><div><h1>${say(s, 'title')}</h1><p class="dim">${say(s, 'group')}</p></div><dl class="facts"><dt>${t('তারিখ', 'Date')}</dt><dd>${day(s.startsAt)}</dd><dt>${t('সময়', 'Time')}</dt><dd>${time(s.startsAt)}</dd><dt>${t('স্থান', 'Venue')}</dt><dd>${venueOf(s)}</dd></dl>${paras(say(s, 'note'))}
     ${s.trailer && html`<section class="stack s"><h2>${t('ট্রেলার', 'Trailer')}</h2>${video(s.trailer, say(s, 'title'), s.poster)}</section>`}
-    ${s.prices.length > 0 && html`<section class="card"><h2>${t('টিকিটের দাম', 'Ticket prices')}</h2><div>${s.prices.map((p) => html`<div class="price"><b>₹${num(p.price)}</b>${!plain && html`<span>${name[p.type]}</span>`}<span class="soft">${num(p.seats)} ${t('আসন', 'seats')}</span></div>`)}</div></section>`}${action}</div></div>${talk(`show-${s.id}`)}</div>`;
+    ${s.prices.length > 0 && html`<section class="card"><h2>${t('টিকিটের দাম', 'Ticket prices')}</h2><div>${s.prices.map((p) => html`<div class="price"><b>₹${num(p.price)}</b>${!plain && html`<span>${typeName(p.type)}</span>`}<span class="soft">${p.seats > 0 && html`${num(p.seats)} ${t('আসন', 'seats')}`}</span></div>`)}</div></section>`}${action}</div></div>${talk(`show-${s.id}`)}</div>`;
   },
   tickets() {
-    const open = app.data.shows.filter((s) => s.year === current() && !started(s));
+    const open = app.data.shows.filter((s) => app.data.years.some((y) => y.year === s.year) && !started(s)); // also last festival's remaining dramas, once next year's are added
     if (!app.data.settings.requestsOpen || !open.length) return html`<div class="narrow stack"><h1>${formError('closed')}</h1><p class="soft">${t('আবার শুরু হলে এই পাতাতেই জানানো হবে।', 'We will announce it here when they open again.')}</p><a class="btn" href="/">${t('এ বছরের অনুষ্ঠান দেখুন', 'See this year’s programme')}</a></div>`;
     return html`<div class="narrow stack"><div class="stack s"><h1>${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</h1><p class="soft">${t('আগ্রহ জানান, আয়োজকরা আপনাকে ফোন করবেন। অ্যাকাউন্ট ছাড়াও পারবেন; লগইন করলে নিজের অনুরোধ ও আসন নম্বর দেখতে পাবেন।', 'Tell us you are interested and the organisers will call you. You do not need an account, but if you log in you can see your requests and seat numbers.')}</p></div>
     ${requestForm(field(t('কোন নাটক দেখবেন?', 'Which play?'), html`<select name="show">${open.map((s) => html`<option value="${s.id}">${say(s, 'title')}, ${day(s.startsAt)}, ${time(s.startsAt)}</option>`)}</select>`))}</div>`;
