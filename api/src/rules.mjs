@@ -1,0 +1,72 @@
+// Checks on everything that comes in. Unknown fields are dropped.
+export class Bad extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
+
+export const PRICE_TYPES = ['general', 'adult', 'kids', 'senior', 'family', 'student', 'guardian'];
+export const REQUEST_STATUS = ['new', 'called', 'confirmed', 'cancelled'];
+export const OFFER_KINDS = ['sponsor', 'donate', 'volunteer'];
+
+const both = (...names) => names.flatMap((n) => [`${n}Bn`, `${n}En`]);
+export const PAGE_FIELDS = {
+  home: [...both('edition', 'dates', 'venue', 'sponsor', 'sponsorAddress')],
+  contact: ['phone', 'whatsapp', 'email', ...both('hours', 'cancel')],
+  support: both('sponsor', 'donate', 'volunteer'),
+  about: ['image', ...both('story')],
+  vision: ['image', ...both('line', 'more')],
+  privacy: both('body'),
+  terms: both('body'),
+};
+
+export const text = (v, max, name, required = false) => {
+  const s = typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim() : '';
+  if (required && !s) throw new Bad(`${name} is required`);
+  if (s.length > max) throw new Bad(`${name} is too long`);
+  return s;
+};
+export const int = (v, max, name) => {
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 0 || n > max) throw new Bad(`${name} must be a whole number`);
+  return n;
+};
+export const oneOf = (v, list, name) => { if (!list.includes(v)) throw new Bad(`${name} is not valid`); return v; };
+export const year = (v) => { if (!/^20\d\d$/.test(String(v))) throw new Bad('Year is not valid'); return String(v); };
+export const id = (v) => { if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(String(v))) throw new Bad('Not found', 404); return String(v); };
+
+/** Indian mobile number; accepts Bangla digits, spaces and +91. */
+export const phone = (v) => {
+  const s = String(v ?? '').replace(/[০-৯]/g, (d) => '০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[\s()-]/g, '').replace(/^(\+?91|0)(?=\d{10}$)/, '');
+  if (!/^[6-9]\d{9}$/.test(s)) throw new Bad('phone');
+  return s;
+};
+/** Only files we host ourselves. */
+export const image = (v) => {
+  const s = text(v, 200, 'Image');
+  if (s && !/^\/(media|assets)\/[\w./-]+$/.test(s)) throw new Bad('Image is not valid');
+  return s;
+};
+/** Any usual YouTube link becomes its 11-character id. */
+export const youtube = (v) => {
+  const s = text(v, 300, 'YouTube link');
+  if (!s) return '';
+  const m = s.match(/^(?:https?:\/\/)?(?:www\.|m\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})(?:[?&#/].*)?$/) || s.match(/^([\w-]{11})$/);
+  if (!m) throw new Bad('That is not a YouTube link');
+  return m[1];
+};
+export const startsAt = (v) => {
+  const s = String(v ?? '');
+  if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d(:00)?(\+05:30)?$/.test(s)) throw new Bad('Date and time is not valid');
+  const full = `${s.slice(0, 16)}:00+05:30`;
+  if (Number.isNaN(Date.parse(full))) throw new Bad('Date and time is not valid');
+  return full;
+};
+export const show = (b) => ({
+  year: year(b.year), titleBn: text(b.titleBn, 120, 'Show name (Bangla)', true), titleEn: text(b.titleEn, 120, 'Show name (English)', true),
+  groupBn: text(b.groupBn, 120, 'Group (Bangla)'), groupEn: text(b.groupEn, 120, 'Group (English)'), startsAt: startsAt(b.startsAt),
+  noteBn: text(b.noteBn, 600, 'Note (Bangla)'), noteEn: text(b.noteEn, 600, 'Note (English)'), poster: image(b.poster), trailer: youtube(b.trailer),
+  prices: (Array.isArray(b.prices) ? b.prices : []).slice(0, 12).map((p) => ({
+    type: oneOf(p.type, PRICE_TYPES, 'Ticket type'), price: int(p.price, 100000, 'Price'), seats: int(p.seats, 100000, 'Seats') })),
+});
+export const page = (name, b) => {
+  const fields = Object.hasOwn(PAGE_FIELDS, name) ? PAGE_FIELDS[name] : null;
+  if (!fields) throw new Bad('Not found', 404);
+  return Object.fromEntries(fields.map((f) => [f, f === 'image' ? image(b[f]) : text(b[f], f.startsWith('body') ? 20000 : 4000, f)]));
+};
