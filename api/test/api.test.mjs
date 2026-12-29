@@ -8,14 +8,15 @@ import * as rules from '../src/rules.mjs';
 
 const before = Date.parse('2027-01-05T12:00:00+05:30');
 const make = ({ environment = 'live', at = before } = {}) => {
-  const clock = { at }; const store = memoryStore(); const calls = [];
+  const clock = { at }; const store = memoryStore(); const calls = []; const mails = [];
   const app = createApp({ store, now: () => clock.at, config: { environment, region: 'x', clientId: 'c' },
     auth: async (h) => ({ 'a': { id: 'A', name: '', email: 'a@x.in', admin: true }, 's': { id: 'S', name: '', email: 's@x.in', admin: true, superadmin: true }, 'u': { id: 'U', name: 'রীতা', email: 'u@x.in', admin: false }, 'v': { id: 'V', name: 'V', email: 'v@x.in', admin: false } })[h] ?? null,
     media: { save: async (...a) => calls.push(a), remove: async (p) => calls.push(['remove', p]) },
     people: { list: async () => [], invite: async (e) => calls.push(['invite', e]), remove: async (e) => calls.push(['gone', e]) },
+    notify: { list: async () => mails, add: async (email) => { calls.push(['ask', email]); if (!mails.some((m) => m.email === email)) mails.push({ email, id: email, state: 'waiting' }); }, confirm: async (t) => calls.push(['confirm', t]), remove: async (id) => { calls.push(['unsubscribe', id]); mails.splice(mails.findIndex((m) => m.id === id), 1); }, send: async (...a) => { if (mails.broken) throw new Error('sns'); calls.push(['mail', ...a]); } },
     testSite: environment === 'live' ? { get: async () => true, set: async (on) => calls.push(['test', on]) } : null });
   const call = (route, body, who, ip = '1.1.1.1') => { const [method, path] = route.split(' '); return app({ method, path, headers: { authorization: who }, body: body && JSON.stringify(body), ip }); };
-  return { call, clock, calls, store };
+  return { call, clock, calls, store, mails };
 };
 const ask = { show: 'binodini-opera', name: 'রীতা', phone: '৯৮৭৬৫ ৪৩২১০', area: 'বানেশ্বরপুর' };
 
@@ -37,9 +38,9 @@ test('personal details expire, and admins editing them does not stop that', asyn
 });
 test('requests stop at the start time, and when the switch is off', async () => {
   const { call, clock } = make(); clock.at = Date.parse('2027-01-11T17:29:59+05:30'); assert.equal((await call('POST /requests', ask)).status, 200);
-  clock.at = Date.parse('2027-01-11T17:30:00+05:30'); assert.deepEqual((await call('POST /requests', ask)).body, { error: 'started' });
+  clock.at = Date.parse('2027-01-11T17:44:59+05:30'); assert.equal((await call('POST /requests', ask)).status, 200); clock.at += 1000; assert.deepEqual((await call('POST /requests', ask)).body, { error: 'started' });
   assert.equal((await call('POST /requests', { ...ask, show: 'panchajanya' })).status, 200);
-  await call('PUT /admin/settings', { requestsOpen: false }, 'a'); assert.deepEqual((await call('POST /requests', { ...ask, show: 'panchajanya' })).body, { error: 'closed' });
+  assert.equal((await call('PUT /admin/shows/panchajanya/requests', { open: false }, 'a')).status, 200); assert.deepEqual((await call('POST /requests', { ...ask, show: 'panchajanya' })).body, { error: 'closed' }); assert.equal((await call('POST /requests', { ...ask, show: 'aranyak' })).status, 200);
 });
 test('online booking cannot be switched on before it exists', async () => { assert.equal((await make().call('PUT /admin/settings', { bookingOpen: true }, 'a')).status, 400); });
 test('bad input is refused', async () => {
@@ -60,7 +61,7 @@ test('test site is open to visitors, but its admin area is not', async () => {
 });
 test('every admin route needs an admin', async () => {
   const { call } = make();
-  for (const x of ['GET /admin/me', 'PUT /admin/settings', 'POST /admin/posts', 'PUT /admin/test-site', 'PUT /admin/pages/home', 'PUT /admin/years/2028', 'POST /admin/shows', 'PUT /admin/shows/a', 'DELETE /admin/shows/a', 'POST /admin/photos', 'DELETE /admin/photos/a', 'PUT /admin/team/new', 'POST /admin/team/a/up', 'DELETE /admin/team/a', 'POST /admin/upload', 'GET /admin/requests', 'GET /admin/offers', 'GET /admin/people', 'POST /admin/people', 'POST /admin/people/remove', 'GET /admin/comments', 'PUT /admin/comments/a', 'DELETE /admin/comments/a'])
+  for (const x of ['GET /admin/me', 'PUT /admin/settings', 'POST /admin/posts', 'PUT /admin/test-site', 'PUT /admin/pages/home', 'PUT /admin/years/2028', 'POST /admin/shows', 'PUT /admin/shows/a', 'DELETE /admin/shows/a', 'POST /admin/photos', 'DELETE /admin/photos/a', 'PUT /admin/team/new', 'POST /admin/team/a/up', 'DELETE /admin/team/a', 'POST /admin/upload', 'GET /admin/requests', 'GET /admin/offers', 'GET /admin/people', 'POST /admin/people', 'POST /admin/people/remove', 'GET /admin/notify', 'POST /admin/notify', 'POST /admin/notify/confirm', 'POST /admin/notify/remove', 'PUT /admin/shows/a/requests', 'GET /admin/comments', 'PUT /admin/comments/a', 'DELETE /admin/comments/a'])
     for (const who of [undefined, 'u']) assert.equal((await call(x, x.startsWith('GET') ? null : {}, who)).status, 401, x);
 });
 test('only the super admin manages admins', async () => {
@@ -145,7 +146,7 @@ test('people see their own ticket requests, and guests can still ask', async () 
 });
 test('old legal drafts are updated, edited ones are left alone', async () => {
   const { store } = make(); const { terms, oldDrafts } = await import('../src/legal.mjs'); const { createHash } = await import('node:crypto');
-  const old = terms.bodyEn.replace('An admin may check a comment before it appears, and', 'An admin reads every comment before it appears, and').replace('Tickets cannot be cancelled on this website. If you cannot come, phone', 'To cancel a ticket this year, phone');
+  const old = terms.bodyEn.replace('An admin may check a comment before it appears, and', 'An admin reads every comment before it appears, and').replace('Tickets cannot be cancelled on this website. If you cannot come, phone', 'To cancel a ticket this year, phone').replace('close 15 minutes after it starts', 'close when it starts');
   assert.ok(oldDrafts.terms.bodyEn.includes(createHash('sha256').update(old).digest('hex').slice(0, 16)));
   await store.put({ pk: 'SETTINGS', sk: 'main', posts: [] }); await store.put({ pk: 'PAGE', sk: 'terms', bodyEn: old, bodyBn: 'আমাদের' });
   const app = createApp({ store, auth: async () => null, config: {} }); const p = (await app({ method: 'GET', path: '/site' })).body.pages.terms; assert.equal(p.bodyEn, terms.bodyEn); assert.equal(p.bodyBn, 'আমাদের');
@@ -165,4 +166,22 @@ test('admins make their own ticket categories', async () => {
 test('"Fourth year" moves from the Home page to 2027 on a site that already runs', async () => {
   const { store } = make(); await store.put({ pk: 'SETTINGS', sk: 'main', posts: [] }); await store.put({ pk: 'PAGE', sk: 'home', editionBn: 'চতুর্থ', editionEn: '4th' }); await store.put({ pk: 'YEAR', sk: '2027', year: '2027', published: true });
   const app = createApp({ store, auth: async () => null, config: {} }); assert.equal((await app({ method: 'GET', path: '/site' })).body.years[0].editionBn, 'চতুর্থ');
+});
+test('closing one drama survives editing it, and an old "all closed" switch no longer counts', async () => {
+  const { call, store } = make(); const site = async () => (await call('GET /site')).body; const old = await site(); await store.put({ pk: 'SETTINGS', sk: 'main', ...old.settings, requestsOpen: false });
+  assert.equal((await call('POST /requests', ask)).status, 200); assert.equal('requestsOpen' in (await site()).settings, false);
+  await call('PUT /admin/shows/inochi/requests', { open: false }, 'a'); const x = (await site()).shows.find((s) => s.id === 'inochi'); assert.equal((await call('PUT /admin/shows/inochi', { ...x, closed: false }, 'a')).status, 200);
+  assert.equal((await site()).shows.find((s) => s.id === 'inochi').closed, true); await call('PUT /admin/shows/inochi/requests', { open: true }, 'a'); assert.equal((await call('POST /requests', { ...ask, show: 'inochi' })).status, 200);
+  assert.equal((await call('PUT /admin/shows/nope/requests', { open: true }, 'a')).status, 404); assert.equal((await call('PUT /admin/shows/inochi/requests', {}, 'a')).status, 400);
+});
+test('ticket requests are emailed to confirmed addresses that the super admin chose', async () => {
+  const { call, calls, mails, store } = make(); const sent = () => calls.filter((c) => c[0] === 'mail'); const list = async () => (await call('GET /admin/notify', null, 's')).body;
+  for (const x of ['GET /admin/notify', 'POST /admin/notify', 'POST /admin/notify/confirm', 'POST /admin/notify/remove']) assert.equal((await call(x, x[0] === 'P' ? { email: 'a@b.in' } : null, 'a')).status, 403);
+  await call('POST /requests', ask); assert.equal(sent().length, 0); assert.equal((await call('POST /admin/notify', { email: 'nope' }, 's')).status, 400);
+  await call('POST /admin/notify', { email: 'Desk@X.in' }, 's'); assert.deepEqual(await list(), [{ email: 'desk@x.in', state: 'waiting' }]); await call('POST /requests', ask); assert.equal(sent().length, 0);
+  mails[0].state = 'on'; await call('POST /requests', ask); assert.equal(sent().length, 1); const [, subject, text] = sent()[0]; assert.match(subject, /^[\x20-\x7e]{1,99}$/); assert.ok(text.includes('9876543210')); assert.equal(JSON.stringify((await call('GET /site')).body).includes('desk@x.in'), false);
+  mails.broken = true; const n = (await store.list('REQUEST')).length; assert.equal((await call('POST /requests', ask)).status, 200); assert.equal((await store.list('REQUEST')).length, n + 1); mails.broken = false;
+  mails.splice(0); assert.equal((await list())[0].state, 'stopped'); await call('POST /admin/notify', { email: 'desk@x.in' }, 's'); await call('POST /admin/notify/remove', { email: 'desk@x.in' }, 's'); assert.equal((await list()).length, 0);
+  mails[0].state = 'on'; await call('POST /requests', ask); assert.equal(sent().length, 1); await call('POST /admin/notify', { email: 'b@x.in' }, 's'); await call('POST /requests', ask); assert.ok(calls.some((c) => c[0] === 'unsubscribe' && c[1] === 'desk@x.in')); assert.equal(sent().length, 1);
+  assert.equal((await call('POST /admin/notify/confirm', { link: 'hello' }, 's')).status, 400); await call('POST /admin/notify/confirm', { link: `https://sns.ap-south-1.amazonaws.com/confirmation.html?TopicArn=x&Token=${'ab12'.repeat(40)}&Endpoint=b@x.in` }, 's'); assert.deepEqual(calls.at(-1), ['confirm', 'ab12'.repeat(40)]);
 });

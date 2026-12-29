@@ -10,7 +10,7 @@ const show = (id, titleBn, titleEn, groupBn, groupEn, startsAt, extra = {}) => (
 });
 
 export const seed = {
-  settings: { requestsOpen: true, bookingOpen: false, visitorBase: 463,
+  settings: { bookingOpen: false, visitorBase: 463,
     posts: ['president', 'vicePresident', 'secretary', 'jointSecretary', 'treasurer', 'member'].map((id) => ({ id })) },
   years: ['2027', '2026', '2025', '2024'].map((year) => ({ year, aboutBn: '', aboutEn: '', published: true, ...(year === '2027' && { editionBn: 'চতুর্থ বর্ষ', editionEn: 'Fourth year' }) })),
   pages: {

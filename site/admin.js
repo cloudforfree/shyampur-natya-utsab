@@ -1,4 +1,4 @@
-import { $, api, html, lang, raw, toast } from './lib.js';
+import { $, api, html, lang, raw, toast, started } from './lib.js';
 import { app, forget, go, postName, reload } from './app.js';
 
 let box; let me; let edit = {}; let tab;
@@ -18,13 +18,16 @@ const err = html`<p class="error" role="alert" hidden></p>`;
 
 const views = {
   async overview() {
-    const people = await api('GET', '/admin/people'); const s = app.data.settings;
-    return html`<h1>Overview</h1><p class="soft">Any admin can use these switches. They change the website straight away.</p><div class="switches">
-      ${switchBox('requestsOpen', 'Ticket requests', s.requestsOpen, s.requestsOpen ? 'Open. Every show has the ticket request button until its start time.' : 'Closed. Visitors cannot send requests.')}
+    const [people, mail] = await Promise.all([api('GET', '/admin/people'), me.superadmin ? api('GET', '/admin/notify') : null]); const s = app.data.settings; const plays = app.data.shows.filter((x) => !started(x));
+    return html`<h1>Overview</h1><p class="soft">Any admin can use these switches. They change the website straight away.</p>
+      <section class="card stack s"><h2>Ticket requests</h2><p class="soft">Turn off a drama to stop its requests, for example when seats run out. Each one closes by itself 15 minutes after it starts.</p><div>${plays.map((x) => html`<div class="item-row"><div class="grow"><b>${x.titleBn}</b><div class="dim">${when(x.startsAt, true)}</div></div><span class="soft">${x.closed ? 'Closed' : 'Open'}</span><button class="switch" role="switch" aria-checked="${String(!x.closed)}" aria-label="Ticket requests: ${x.titleEn}" data-switch="requests" data-show="${x.id}"><i></i></button></div>`)}${!plays.length && html`<p class="soft">No dramas still to come.</p>`}</div></section>
+      <div class="switches">
       ${switchBox('commentsOpen', 'Comments', s.commentsOpen, s.commentsOpen ? 'Open. Anyone can comment, without logging in.' : 'Closed. Nobody can write new comments.')}
       ${switchBox('checkComments', 'Check comments first', !!s.checkComments, s.checkComments ? 'On. A comment appears only after an admin approves it.' : 'Off. Comments appear at once, and admins can remove them. Comments with a link still wait for you.')}
       ${switchBox('bookingOpen', 'Online booking', false, 'Comes next season, with online payment.', true)}
       ${app.config.environment === 'test' ? html`<section class="card"><h2>Test site</h2><p class="soft">You are on the test site. Turn it off or on from the live site’s admin page.</p></section>` : me.testSite === null ? html`<section class="card"><h2>Test site</h2><p class="soft">Not set up yet.</p></section>` : switchBox('testSite', 'Test site', me.testSite, me.testSite ? 'Running. Anyone with the link can open it.' : 'Off. Changes here take a few minutes to reach everyone.')}</div>
+      ${mail && html`<section class="stack s"><h2>Emails about ticket requests</h2><p class="soft">These people get an email with the name and phone number for every ticket request. Each must first press “Confirm subscription” in an email from AWS Notifications, within two days.</p><form class="row end" data-save="notify">${f('Email address', 'email', '', 'type="email" required')}<button class="btn">Add address</button>${err}</form><div>${mail.map((p) => html`<div class="item-row"><div class="grow"><b>${p.email}</b><div class="dim">${{ on: 'Receiving emails', waiting: 'Waiting for them to press Confirm in the email', stopped: 'Not receiving. The email was not confirmed in time, or was unsubscribed. Send it again.' }[p.state]}</div></div>${p.state !== 'on' && act('Send again', 'notifyAgain', p.email)}${act('Remove', 'notifyRemove', p.email)}</div>`)}${!mail.length && html`<p class="soft">Nobody yet. Requests still appear under Requests and seats.</p>`}</div>
+        ${mail.length > 0 && html`<details><summary>Emails stop by themselves?</summary><form class="stack s" data-save="notifyLink"><p class="soft">Some mail programs unsubscribe on their own. Press Send again, then do not open the link in the email. Copy it and paste it here.</p>${f('“Confirm subscription” link', 'link', '', 'required')}${err}<div><button class="btn sm">Confirm</button></div></form></details>`}</section>`}
       <section class="stack s"><h2>Admins</h2>${me.superadmin && html`<form class="row end" data-save="invite">${f('Invite by email', 'email', '', 'type="email" required')}<button class="btn">Invite admin</button>${err}</form>`}<div>${people.map((p) => html`<div class="item-row"><div class="grow"><b>${p.email}</b><div class="dim">${p.superadmin ? 'Super admin' : 'Admin'}${p.waiting ? ', invited, not signed in yet' : ''}</div></div>${me.superadmin && !p.superadmin && act('Remove', 'removeAdmin', p.email)}</div>`)}</div></section>`;
   },
   async programmes() {
@@ -97,6 +100,7 @@ const sayError = (e) => (e.status === 401 ? 'Please log in again.' : e.message =
 const guard = (fn, form) => async (...a) => { try { await fn(...a); } catch (e) { const p = form && $('.error', form); if (p) { p.textContent = sayError(e); p.hidden = false; p.scrollIntoView({ block: 'nearest' }); } else toast(sayError(e)); } };
 
 const SAVE = {
+  notify: async (v) => { await api('POST', '/admin/notify', v); await saved('Confirmation email sent'); }, notifyLink: async (v) => { await api('POST', '/admin/notify/confirm', v); await saved('Confirmed'); },
   invite: async (v) => { await api('POST', '/admin/people', v); await saved('Invitation emailed'); },
   year: async (v) => { if (app.data.years.some((y) => y.year === v.year)) throw new Error('That year is already there'); await api('PUT', `/admin/years/${v.year}`, {}); edit.year = v.year; await saved(`${v.year} created`); },
   yearText: async (v) => { await api('PUT', `/admin/years/${edit.year}`, { ...v, published: v.published === 'on' }); await saved(); },
@@ -115,6 +119,7 @@ const sure = (what) => confirm(`Remove ${what}? This cannot be undone.`);
 const ACT = {
   signOut: async () => { forget(); await go('/', true); },
   removeCategory: async (id) => { if (sure('this category')) { await api('DELETE', `/admin/categories/${id}`); await saved('Removed'); } },
+  notifyAgain: async (id) => { await api('POST', '/admin/notify', { email: id }); await saved('Confirmation email sent'); }, notifyRemove: async (id) => { if (sure(id)) { await api('POST', '/admin/notify/remove', { email: id }); await saved('Removed'); } },
   removeAdmin: async (id) => { if (sure(id)) { await api('POST', '/admin/people/remove', { email: id }); await saved('Removed'); } },
   editShow: async (id) => { edit.show = id; await draw(); $('#edit').scrollIntoView(); }, editMember: async (id) => { edit.member = id; await draw(); $('#edit').scrollIntoView(); },
   cancelEdit: async () => { edit.show = edit.member = null; await draw(); },
@@ -133,7 +138,7 @@ const mine = (e, s) => box?.contains(e.target) && e.target.closest(s);
 document.addEventListener('submit', (e) => { const form = mine(e, '[data-save]'); if (!form) return; e.preventDefault(); const b = $('button:not([type=button])', form); if (b.disabled) return; b.disabled = true; guard(SAVE[form.dataset.save], form)(Object.fromEntries(new FormData(form)), form).finally(() => { b.disabled = false; }); });
 document.addEventListener('click', (e) => {
   const b = mine(e, '[data-act]'); if (b) guard(ACT[b.dataset.act])(b.dataset.id, b);
-  const s = mine(e, '[data-switch]'); if (s) { const on = s.getAttribute('aria-checked') !== 'true'; s.disabled = true; guard(async () => { if (s.dataset.switch === 'testSite') { await api('PUT', '/admin/test-site', { on }); me.testSite = on; } else await api('PUT', '/admin/settings', { [s.dataset.switch]: on }); await saved(on ? 'Turned on' : 'Turned off'); })().finally(() => { s.disabled = false; }); }
+  const s = mine(e, '[data-switch]'); if (s) { const on = s.getAttribute('aria-checked') !== 'true'; s.disabled = true; guard(async () => { if (s.dataset.switch === 'testSite') { await api('PUT', '/admin/test-site', { on }); me.testSite = on; } else if (s.dataset.switch === 'requests') await api('PUT', `/admin/shows/${s.dataset.show}/requests`, { open: on }); else await api('PUT', '/admin/settings', { [s.dataset.switch]: on }); await saved(on ? 'Turned on' : 'Turned off'); })().finally(() => { s.disabled = false; }); }
 });
 document.addEventListener('change', (e) => {
   const el = e.target; if (!box?.contains(el)) return; const d = el.dataset;

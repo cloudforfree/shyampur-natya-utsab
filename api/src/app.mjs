@@ -13,9 +13,10 @@ const slug = (s) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-'
  *   store  - see store.mjs          auth  - header => user | null
  *   media  - { save(key, bytes, type), remove(path) }
  *   people - { list(), invite(email), remove(email) }
+ *   notify - { list(): [{ email, state: 'on' | 'waiting', id }], add(email), confirm(token), remove(id), send(subject, text) }
  *   testSite - { get(), set(on) } | null (live only)
  */
-export const createApp = ({ store, auth, media, people, testSite, config, now = Date.now }) => {
+export const createApp = ({ store, auth, media, people, notify, testSite, config, now = Date.now }) => {
   let seeded = false;
   const ensureSeed = async () => {
     if (seeded) return;
@@ -56,7 +57,7 @@ export const createApp = ({ store, auth, media, people, testSite, config, now = 
   const site = async () => {
     const [years, shows, pages, team, photos, likes, set, visits] = await Promise.all([
       store.list('YEAR'), store.list('SHOW'), store.list('PAGE'), store.list('TEAM'), store.list('PHOTO'), store.list('LIKES'), settings(), store.get('COUNT', 'visits')]);
-    const { visitorBase = 0, ...rest } = set;
+    const { visitorBase = 0, requestsOpen, ...rest } = set; // requestsOpen: an old switch for all dramas at once
     return {
       settings: { ...rest, commentsOpen: rest.commentsOpen !== false }, visitors: visitorBase + (visits?.n ?? 0),
       years: years.map(strip).filter((y) => y.published).sort((a, b) => b.year - a.year),
@@ -74,6 +75,20 @@ export const createApp = ({ store, auth, media, people, testSite, config, now = 
     await store.put({ pk: 'YEAR', sk: s.year, year: s.year, editionBn: '', editionEn: '', aboutBn: '', aboutEn: '', published: true }, { onlyNew: true }); return s;
   };
 
+  const superOnly = (user) => { if (!user.superadmin) throw new Bad('Only the super admin can do this', 403); };
+  // Confirmed addresses that are no longer on our list are dropped: an unconfirmed one cannot be, so it may confirm after it was removed.
+  const subscribers = async () => {
+    const [ours, subs] = await Promise.all([store.list('NOTIFY'), notify.list()]); const keep = new Set(ours.map((x) => x.email));
+    await Promise.all(subs.filter((x) => x.state === 'on' && !keep.has(x.email)).map((x) => notify.remove(x.id)));
+    return { ours, subs: subs.filter((x) => keep.has(x.email)) };
+  };
+  const receivers = async () => { const { ours, subs } = await subscribers(); return ours.map(({ email }) => ({ email, state: ['on', 'waiting'].find((k) => subs.some((x) => x.email === email && x.state === k)) ?? 'stopped' })); };
+  const tell = async (show, q) => {
+    if (!(await store.list('NOTIFY')).length || !(await subscribers()).subs.some((x) => x.state === 'on')) return;
+    const when = `${show.startsAt.slice(8, 10)}-${show.startsAt.slice(5, 7)}-${show.startsAt.slice(0, 4)}, ${show.startsAt.slice(11, 16)}`;
+    await notify.send(`Ticket request: ${show.titleEn.replace(/[^\x20-\x7e]/g, '')}`.slice(0, 99), [`${show.titleBn} (${show.titleEn})`, when, '', `Name / নাম: ${q.name}`, `Phone / ফোন: ${q.phone}`, `Area / এলাকা: ${q.area || '-'}`, '', 'Please call back, then set the seat number in the admin area under "Requests and seats".'].join('\n'));
+  };
+
   const routes = {
     'GET /config': async () => ({ environment: config.environment, authUrl: config.authUrl, clientId: config.clientId }),
     'GET /site': site,
@@ -82,13 +97,14 @@ export const createApp = ({ store, auth, media, people, testSite, config, now = 
     'POST /requests': async ({ body, ip, user }) => {
       if (body.website) return { ok: true }; // hidden field that only robots fill in
       const item = { name: r.text(body.name, 80, 'name', true), phone: r.phone(body.phone), area: r.text(body.area, 120, 'area') };
-      if (!(await settings()).requestsOpen) throw new Bad('closed', 409);
       const show = await store.get('SHOW', r.id(body.show));
       if (!show) throw new Bad('Not found', 404);
-      if (Date.parse(show.startsAt) <= now()) throw new Bad('started', 409);
+      if (Date.parse(show.startsAt) + r.GRACE <= now()) throw new Bad('started', 409);
+      if (show.closed) throw new Bad('closed', 409);
       await limit(ip, 'form', 40);
       const at = new Date(now()).toISOString(); const id = `${at.replace(/\D/g, '')}-${randomUUID().slice(0, 8)}`;
       await store.put({ pk: 'REQUEST', sk: id, id, at, ...item, show: show.id, status: 'new', seat: '', ...(user && { user: user.id }), ttl: Math.floor(Date.parse(show.startsAt) / 1000) + 182 * 86400 });
+      await tell(show, item).catch((e) => console.error('ticket email failed', e.name)); // the request is saved either way
       return { ok: true };
     },
     'POST /offers': async ({ body, ip }) => {
@@ -143,7 +159,7 @@ export const createApp = ({ store, auth, media, people, testSite, config, now = 
     'GET /admin/years': async () => (await store.list('YEAR')).map(strip).sort((a, b) => b.year - a.year),
     'PUT /admin/settings': async ({ body }) => {
       const s = await settings();
-      for (const k of ['requestsOpen', 'bookingOpen', 'commentsOpen', 'checkComments']) if (typeof body[k] === 'boolean') s[k] = body[k];
+      for (const k of ['bookingOpen', 'commentsOpen', 'checkComments']) if (typeof body[k] === 'boolean') s[k] = body[k];
       if (s.bookingOpen) throw new Bad('Online payment is not built yet. It comes next season.');
       await store.put({ pk: 'SETTINGS', sk: 'main', ...s }); return s;
     },
@@ -178,8 +194,8 @@ export const createApp = ({ store, auth, media, people, testSite, config, now = 
       return { id, ...s };
     },
     'PUT /admin/shows/:id': async ({ id, body }) => {
-      if (!(await store.get('SHOW', r.id(id)))) throw new Bad('Not found', 404);
-      const s = { id, ...(await readShow(body)) }; await store.put({ pk: 'SHOW', sk: id, ...s }); return s;
+      const old = await store.get('SHOW', r.id(id)); if (!old) throw new Bad('Not found', 404);
+      const s = { id, ...(await readShow(body)), ...(old.closed && { closed: true }) }; await store.put({ pk: 'SHOW', sk: id, ...s }); return s;
     },
     'DELETE /admin/shows/:id': async ({ id }) => { await store.del('SHOW', r.id(id)); return { ok: true }; },
 
@@ -231,10 +247,27 @@ export const createApp = ({ store, auth, media, people, testSite, config, now = 
       o.status = r.oneOf(body.status, ['new', 'called'], 'Status'); o.by = user.email; await store.put(o); return strip(o);
     },
 
+    'PUT /admin/shows/:id/requests': async ({ id, body }) => {
+      const s = await store.get('SHOW', r.id(id)); if (!s) throw new Bad('Not found', 404);
+      if (typeof body.open !== 'boolean') throw new Bad('open must be true or false');
+      s.closed = !body.open; await store.put(s); return strip(s);
+    },
+    // Who gets an email for every ticket request. Amazon SNS asks each person to confirm first.
+    'GET /admin/notify': async ({ user }) => { superOnly(user); return receivers(); },
+    'POST /admin/notify': async ({ body, user }) => {
+      superOnly(user); const email = r.email(body.email); const all = await receivers();
+      if (all.length >= 10 && !all.some((x) => x.email === email)) throw new Bad('Ten addresses at most');
+      await store.put({ pk: 'NOTIFY', sk: email, email }); if (all.find((x) => x.email === email)?.state !== 'on') await notify.add(email); return { ok: true };
+    },
+    'POST /admin/notify/confirm': async ({ body, user }) => {
+      superOnly(user); const token = String(body.link ?? '').match(/[?&]Token=([0-9a-f]{40,512})(&|$)/i)?.[1]; if (!token) throw new Bad('Paste the whole “Confirm subscription” link from the email');
+      try { await notify.confirm(token); } catch { throw new Bad('AWS did not accept that link. Add the address again and use the newest email.'); } return { ok: true };
+    },
+    'POST /admin/notify/remove': async ({ body, user }) => { superOnly(user); await store.del('NOTIFY', r.email(body.email)); await subscribers(); return { ok: true }; },
     'GET /admin/people': () => people.list(),
     'POST /admin/people': async ({ body, user }) => {
       if (!user.superadmin) throw new Bad('Only the super admin can do this', 403);
-      const email = r.text(body.email, 200, 'Email', true).toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Bad('Email is not valid');
+      const email = r.email(body.email);
       await people.invite(email); return { ok: true };
     },
     'POST /admin/people/remove': async ({ body, user }) => {
