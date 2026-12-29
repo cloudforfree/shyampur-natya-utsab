@@ -91,6 +91,10 @@ data "aws_iam_policy_document" "deploy" {
     resources = ["arn:aws:dynamodb:${var.region}:${var.account_id}:table/snu-${var.site}-*"]
   }
   statement {
+    actions   = ["sns:*"]
+    resources = ["arn:aws:sns:${var.region}:${var.account_id}:snu-${var.site}-*"]
+  }
+  statement {
     actions   = ["lambda:*"]
     resources = ["arn:aws:lambda:${var.region}:${var.account_id}:function:snu-${var.site}-*"]
   }

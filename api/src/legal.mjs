@@ -10,7 +10,7 @@ export const privacy = {
 টিকিট, আসন বা আপনার প্রস্তাব নিয়ে যোগাযোগ করতে, আর অ্যাকাউন্ট থাকলে আপনার অনুরোধ, লাইক ও মন্তব্য আপনাকে দেখাতে। আমরা আপনার তথ্য বিক্রি করি না, বিজ্ঞাপনের জন্যও ব্যবহার করি না।
 
 ## কারা দেখতে পান
-উৎসবের অ্যাডমিনরা, যাঁরা আপনাকে ফোন করবেন। তথ্য রাখা থাকে Amazon Web Services-এর মুম্বই অঞ্চলের সার্ভারে।
+উৎসবের অ্যাডমিনরা, যাঁরা আপনাকে ফোন করবেন। টিকিটের অনুরোধ আয়োজকদের বেছে নেওয়া ইমেল ঠিকানাতেও যায়। তথ্য রাখা থাকে Amazon Web Services-এর মুম্বই অঞ্চলের সার্ভারে।
 
 ## কতদিন রাখি
 টিকিটের অনুরোধ নাটকের তারিখের প্রায় ছয় মাস পরে, আর সাহায্যের প্রস্তাব পাঠানোর প্রায় এক বছর পরে নিজে থেকেই মুছে যায়। অ্যাকাউন্ট, লাইক ও মন্তব্য থাকে যতদিন না আপনি সেগুলি সরান, আমাদের মুছতে বলেন, বা অ্যাডমিন সরিয়ে দেন।
@@ -41,7 +41,7 @@ You do not need an account. If you make one, we ask for your name, email and a p
 To contact you about your ticket, your seat or your offer and, if you have an account, to show you your requests, likes and comments. We do not sell your details or use them for advertising.
 
 ## Who can see it
-The festival admins who will call you. Your details are stored on Amazon Web Services servers in the Mumbai region.
+The festival admins who will call you. Ticket requests also go to the email addresses chosen by the organisers. Your details are stored on Amazon Web Services servers in the Mumbai region.
 
 ## How long we keep it
 Ticket requests delete themselves about six months after the date of the play. Offers of support delete themselves about a year after you send them. Accounts, likes and comments stay until you remove them, ask us to, or an admin removes them.
@@ -75,7 +75,7 @@ export const terms = {
 আসন নম্বর আয়োজকরা ঠিক করেন।
 
 ## কখন অনুরোধ বন্ধ হয়
-নাটক শুরু হওয়ার সময় সেই নাটকের অনুরোধ বন্ধ হয়ে যায়। আসন ভরে গেলে আয়োজকরা আগেও বন্ধ করতে পারেন।
+নাটক শুরু হওয়ার ১৫ মিনিট পরে সেই নাটকের অনুরোধ বন্ধ হয়ে যায়। আসন ভরে গেলে আয়োজকরা আগেও বন্ধ করতে পারেন।
 
 ## টিকিট বাতিল
 এই ওয়েবসাইট থেকে টিকিট বাতিল করা যায় না। আসতে না পারলে যোগাযোগ পাতায় দেওয়া নম্বরে ফোন করুন।
@@ -104,7 +104,7 @@ Ticket prices are shown on each play's page. This website does not take any paym
 The organisers assign seat numbers.
 
 ## When requests close
-Requests for a play close when it starts. The organisers may close them earlier if seats run out.
+Requests for a play close 15 minutes after it starts. The organisers may close them earlier if seats run out.
 
 ## Cancelling
 Tickets cannot be cancelled on this website. If you cannot come, phone the number on the Contact us page.
@@ -126,4 +126,4 @@ If these terms change, the new version will be on this page. If you have a quest
 };
 
 // Fingerprints of earlier drafts. A saved page that still matches is swapped for the new draft; one that an admin has edited is left alone.
-export const oldDrafts = {"privacy": {"bodyBn": ["5e541a819a852ad8", "03dd8276602cb1d2"], "bodyEn": ["1b53ff7546e1fd08", "54b061edc86008f0"]}, "terms": {"bodyBn": ["c18170718b7742d2", "2309af4d6d4a8f1f"], "bodyEn": ["9ce5e069a6147920", "b4bf5fabead51776"]}};
+export const oldDrafts = {"privacy": {"bodyBn": ["5e541a819a852ad8", "03dd8276602cb1d2", "4d32cf51c87e35cf"], "bodyEn": ["1b53ff7546e1fd08", "54b061edc86008f0", "cf7bb3336946cc54"]}, "terms": {"bodyBn": ["c18170718b7742d2", "2309af4d6d4a8f1f", "d08c599253da028c"], "bodyEn": ["9ce5e069a6147920", "b4bf5fabead51776", "310395b25a9fe62b"]}};

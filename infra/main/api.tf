@@ -1,3 +1,9 @@
+# Emails about ticket requests. The super admin chooses who gets them on the admin page.
+resource "aws_sns_topic" "requests" {
+  name         = "${local.name}-requests"
+  display_name = "Shyampur Natya Utsab"
+}
+
 # CloudFront sends this with every call, and the API refuses calls without it.
 resource "random_password" "origin_key" {
   length  = 40
@@ -55,6 +61,10 @@ data "aws_iam_policy_document" "api" {
     ]
     resources = [aws_cognito_user_pool.main.arn]
   }
+  statement {
+    actions   = ["sns:Publish", "sns:Subscribe", "sns:ConfirmSubscription", "sns:ListSubscriptionsByTopic", "sns:Unsubscribe"]
+    resources = [aws_sns_topic.requests.arn, "${aws_sns_topic.requests.arn}:*"]
+  }
   dynamic "statement" {
     for_each = local.is_live ? [1] : [] # the live site may press the test site's switch, nothing more
     content {
@@ -85,6 +95,7 @@ resource "aws_lambda_function" "api" {
     variables = merge({
       ENVIRONMENT  = var.environment
       TABLE        = aws_dynamodb_table.main.name
+      TOPIC        = aws_sns_topic.requests.arn
       MEDIA_BUCKET = aws_s3_bucket.this["media"].id
       USER_POOL_ID = aws_cognito_user_pool.main.id
       CLIENT_ID    = aws_cognito_user_pool_client.web.id

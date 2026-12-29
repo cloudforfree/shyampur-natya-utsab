@@ -2,6 +2,8 @@
 export class Bad extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
 
 export const PRICE_TYPES = ['general', 'adult', 'kids', 'senior', 'student', 'guardian', 'family', 'family-2-2', 'family-2-3', 'family-3-2', 'family-4-2', 'family-4-4'];
+/** Ticket requests for a drama stay open this long after it starts. site/lib.js has the same number. */
+export const GRACE = 15 * 60_000;
 export const REQUEST_STATUS = ['new', 'called', 'confirmed', 'cancelled'];
 export const OFFER_KINDS = ['sponsor', 'donate', 'volunteer'];
 
@@ -41,6 +43,7 @@ export const person = (user, b) => {
   if (user) return user.id; if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(String(b.guest))) throw new Bad('Please reload the page and try again');
   return `guest:${b.guest}`;
 };
+export const email = (v) => { const e = text(v, 200, 'Email', true).toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Bad('Email is not valid'); return e; };
 /** Indian mobile number; accepts Bangla digits, spaces and +91. */
 export const phone = (v) => {
   const s = String(v ?? '').replace(/[০-৯]/g, (d) => '০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[\s()-]/g, '').replace(/^(\+?91|0)(?=\d{10}$)/, '');

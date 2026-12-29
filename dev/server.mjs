@@ -8,11 +8,12 @@ import { memoryStore } from '../api/src/store.mjs';
 
 const environment = process.argv[2] === 'test' ? 'test' : 'live'; const port = Number(process.env.PORT ?? 8080);
 const root = new URL('../site/', import.meta.url).pathname; const files = new Map(); let testOn = true; const admins = [{ email: 'admin@example.com', superadmin: true }];
-const users = new Map([['admin@example.com', { name: '', admin: true, ready: true }]]);
+const mails = []; const users = new Map([['admin@example.com', { name: '', admin: true, ready: true }]]);
 const app = createApp({ store: memoryStore(), config: { environment, clientId: 'local', authUrl: '/cognito' },
   auth: async (h) => { const email = h?.replace('Bearer ', ''); const u = users.get(email); return u ? { id: email, email, name: u.name, admin: !!u.admin, superadmin: !!u.admin } : null; },
   media: { save: async (k, b) => files.set(`/${k}`, b), remove: async (p) => files.delete(p) },
   people: { list: async () => admins, invite: async (email) => admins.push({ email, waiting: true }), remove: async (email) => admins.splice(admins.findIndex((a) => a.email === email), 1) },
+  notify: { list: async () => mails, add: async (email) => { if (!mails.some((m) => m.email === email)) mails.push({ email, id: email, state: 'waiting' }); }, confirm: async () => mails.forEach((m) => { m.state = 'on'; }), remove: async (id) => { mails.splice(mails.findIndex((m) => m.id === id), 1); }, send: async (subject, text) => console.log(`EMAIL ${subject}\n${text}`) },
   testSite: environment === 'live' ? { get: async () => testOn, set: async (on) => { testOn = on; } } : null });
 const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
 

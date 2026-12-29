@@ -31,7 +31,8 @@ export const time = (iso) => {
   const part = h < 4 ? 'রাত' : h < 6 ? 'ভোর' : h < 12 ? 'সকাল' : h < 15 ? 'দুপুর' : h < 17 ? 'বিকেল' : h < 20 ? 'সন্ধ্যা' : 'রাত';
   return `${part} ${num(h12)}টা${m ? ` ${num(String(m).padStart(2, '0'))}` : ''}`;
 };
-export const started = (s) => Date.parse(s.startsAt) <= Date.now();
+/** Requests stay open until 15 minutes after the start. api/src/rules.mjs has the same number. */
+export const started = (s) => Date.parse(s.startsAt) + 15 * 60_000 <= Date.now();
 
 let bar; export const toast = (text) => { const el = $('#toast'); el.textContent = text; clearTimeout(bar); bar = setTimeout(() => { el.textContent = ''; }, 4500); };
 
