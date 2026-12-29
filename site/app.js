@@ -9,7 +9,8 @@ const heart = raw('<svg width="20" height="20" viewBox="0 0 24 24" stroke="curre
 const face = raw('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-6.5 8-6.5s7 2 8 6.5"/></svg>');
 const palette = raw('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.6-2.2-.5-1.5.4-2.8 2-2.8H18a3 3 0 0 0 3-3c0-5.5-4-10-9-10z"/><g fill="currentColor" stroke="none"><circle cx="7.5" cy="11.5" r="1.4"/><circle cx="10.5" cy="7.5" r="1.4"/><circle cx="15.2" cy="8" r="1.4"/></g></svg>');
 // Colours are kept on the device, so they need no login. The names match [data-look] in styles.css.
-const LOOKS = () => [['night', t('নীল রাত', 'Night blue')], ['gold', t('মঞ্চের সোনা', 'Stage gold')], ['curtain', t('লাল পর্দা', 'Red curtain')], ['peacock', t('ময়ূরকণ্ঠী', 'Peacock')], ['forest', t('সবুজ বাংলা', 'Bengal green')], ['terracotta', t('পোড়ামাটি', 'Terracotta')]];
+const LOOKS = () => [['night', t('নীল রাত', 'Night blue')], ['gold', t('মঞ্চের সোনা', 'Stage gold')], ['curtain', t('লাল পর্দা', 'Red curtain')], ['peacock', t('ময়ূরকণ্ঠী', 'Peacock')], ['forest', t('সবুজ বাংলা', 'Bengal green')], ['terracotta', t('পোড়ামাটি', 'Terracotta')],
+  ['plum', t('রাজবেগুনি', 'Royal purple')], ['lotus', t('পদ্ম গোলাপি', 'Lotus pink')], ['marigold', t('কালো গাঁদা', 'Marigold black')], ['moon', t('জ্যোৎস্না', 'Moonlight')], ['sky', t('শরতের আকাশ', 'Autumn sky')], ['emerald', t('পান্না ও সোনা', 'Emerald and gold')]];
 const isLight = () => document.documentElement.dataset.mode === 'light';
 const lookNow = () => LOOKS().find(([k]) => k === document.documentElement.dataset.look)?.[0] ?? 'night';
 const setLook = (look, mode) => {
@@ -72,13 +73,19 @@ const reach = (m) => {
 /** Names stay on one line: a long one gets smaller letters, and only a very long one wraps. */
 const fitNames = () => document.querySelectorAll('.team h3').forEach((h) => { h.style.cssText = 'white-space:nowrap'; for (let px = 19; px >= 13 && h.scrollWidth > h.clientWidth; px--) h.style.fontSize = `${px}px`; if (h.scrollWidth > h.clientWidth) h.style.cssText = ''; });
 addEventListener('resize', fitNames); document.fonts?.addEventListener('loadingdone', fitNames);
-/** The name on the home page is typed letter by letter. The whole name keeps its place from the start, so nothing below it moves. */
+/** The name on the home page is typed letter by letter, stays for a while, is wiped and typed again. The whole name keeps
+    its place all the time, so nothing below it moves. A tap on it stops it. It waits while it is scrolled out of sight. */
 let typed = 0;
-const typeTitle = () => {
+const typeTitle = (fromFull) => {
   clearTimeout(typed); const h = $('[data-type]'); if (!h || !Intl.Segmenter || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const all = h.textContent; const letters = [...new Intl.Segmenter(lang.now, { granularity: 'grapheme' }).segment(all)].map((x) => x.segment); let n = 0; // whole Bangla letters, never half of one
-  h.setAttribute('aria-label', all);
-  const step = () => { h.innerHTML = html`<span aria-hidden="true">${letters.slice(0, n).join('')}<i class="caret"></i><span class="later">${letters.slice(n).join('')}</span></span>`; if (n++ < letters.length) typed = setTimeout(step, letters[n - 1] === ' ' ? 170 : 95); else typed = setTimeout(() => { h.textContent = all; }, 3200); };
+  const all = h.textContent; const letters = [...new Intl.Segmenter(lang.now, { granularity: 'grapheme' }).segment(all)].map((x) => x.segment); // whole Bangla letters, never half of one
+  let n = fromFull ? letters.length : 0; let add = 1; h.setAttribute('aria-label', all); h.onclick = () => { clearTimeout(typed); h.textContent = all; };
+  const step = () => {
+    if (!h.isConnected) return; if (h.getBoundingClientRect().bottom < 0) { typed = setTimeout(step, 500); return; }
+    h.innerHTML = html`<span aria-hidden="true">${letters.slice(0, n).join('')}<i class="caret"></i><span class="later">${letters.slice(n).join('')}</span></span>`;
+    let wait = add > 0 ? (letters[n] === ' ' ? 170 : 95) : 40; if (n >= letters.length) { add = -1; wait = 5000; } else if (n === 0) { wait = add < 0 ? 600 : 95; add = 1; }
+    n += add; typed = setTimeout(step, wait);
+  };
   step();
 };
 const footer = () => {
@@ -265,7 +272,7 @@ export const render = async ({ keepScroll = false } = {}) => {
   if (name === 'account') await reloadMe();
   if (name === 'account' && !app.me) return go('/login', true);
   const view = { '': 'home', show: 'show', tickets: 'tickets', archive: 'archive', gallery: 'gallery', journey: 'journey', vision: 'vision', team: 'team', support: 'support', contact: 'contact', login: 'login', signup: 'signup', account: 'account', photo: 'photo', etiquette: 'etiquette' }[name] ?? 'missing';
-  page.innerHTML = ['privacy', 'terms'].includes(name) ? views.legal(name) : views[view](arg); if (!keepScroll) scrollTo(0, 0); fitNames(); if (!keepScroll) typeTitle();
+  page.innerHTML = ['privacy', 'terms'].includes(name) ? views.legal(name) : views[view](arg); if (!keepScroll) scrollTo(0, 0); fitNames(); typeTitle(keepScroll);
   fillTalk(); return undefined;
 };
 export const go = (path, replace) => { history[replace ? 'replaceState' : 'pushState']({}, '', path); return render(); };
