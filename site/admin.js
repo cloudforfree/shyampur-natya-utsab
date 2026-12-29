@@ -2,7 +2,7 @@ import { $, api, html, lang, raw, toast, started } from './lib.js';
 import { app, forget, go, postName, reload } from './app.js';
 
 let box; let me; let edit = {}; let tab;
-const TABS = [['overview', 'Overview'], ['programmes', 'Add Programmes'], ['gallery', 'Gallery'], ['team', 'Our team'], ['pages', 'Page text'], ['requests', 'Requests and seats'], ['offers', 'Offers of support'], ['comments', 'Comments']];
+const TABS = [['overview', 'Overview'], ['programmes', 'Add Programmes'], ['gallery', 'Gallery'], ['team', 'Our team'], ['pages', 'Page text'], ['sponsor', 'Powered by'], ['requests', 'Requests and seats'], ['offers', 'Offers of support'], ['comments', 'Comments']];
 const sel = (on) => (on ? raw('selected') : '');
 const f = (label, name, value = '', more = '') => html`<label class="field"><span>${label}</span><input name="${name}" value="${value}" ${raw(more)}></label>`;
 const area = (label, name, value = '') => html`<label class="field"><span>${label}</span><textarea name="${name}" maxlength="4000">${value}</textarea></label>`;
@@ -54,6 +54,12 @@ const views = {
       <form class="card stack" data-save="post"><h2>Add post</h2><p class="soft">For a position that is not in the list yet.</p>${pair('Post', 'name', null)}${err}<div><button class="btn line">Add post</button></div></form>
       <section><h2>Shown on the website</h2>${team.map((x, i) => html`<div class="item-row">${x.photo && html`<img class="thumb" src="${x.photo}" alt="">`}<div class="grow"><b>${x.nameBn}</b><div class="dim">${postName(posts, x.post)}</div></div>${i > 0 && act('Move up', 'up', x.id)}${act('Edit', 'editMember', x.id)}${act('Remove', 'removeMember', x.id)}</div>`)}${!team.length && html`<p class="soft">Nobody added yet.</p>`}</section>`;
   },
+  async sponsor() {
+    const years = await api('GET', '/admin/years'); const y = years.find((x) => x.year === edit.year) ?? years[0]; edit.year = y.year; const set = y.sponsorBn !== undefined; const last = years.find((x) => x.year < y.year && x.sponsorBn !== undefined);
+    return html`<h1>Powered by</h1><p class="soft">Shown at the bottom of every page. Each festival year has its own, and the website shows the one for the newest programme.</p><div class="row end">${yearSelect(years, y.year)}</div>
+      ${!set && html`<p class="notice">Nothing saved for ${y.year} yet.${last ? ` Until you save, the website keeps showing the one from ${last.year}.` : ''}</p>`}
+      <form class="card stack" data-save="sponsor"><h2>${y.year}</h2><div class="row" style="align-items:flex-start">${photo('Choose logo', 'sponsorLogo', y.sponsorLogo, 500)}<div class="stack grow" style="flex-basis:300px">${pair('Name', 'sponsor', y)}${pair('Address', 'sponsorAddress', y)}</div></div><p class="soft">Leave the names empty and save to show no sponsor for ${y.year}.</p>${err}<div><button class="btn">Publish</button></div></form>`;
+  },
   async pages() {
     const names = { contact: 'Contact us', support: 'Support', about: 'About us', vision: 'Vision', home: 'Home', privacy: 'Privacy policy', terms: 'Terms and conditions' }; const k = edit.page ?? 'contact'; const p = app.data.pages[k];
     const form = { contact: () => html`<div class="row end">${f('Phone number', 'phone', p.phone)}${f('WhatsApp number', 'whatsapp', p.whatsapp)}${f('Email', 'email', p.email, 'type="email"')}</div>${pair('Calling hours', 'hours', p)}`,
@@ -61,7 +67,7 @@ const views = {
       about: () => html`${photo('Choose photo', 'image', p.image)}${pair('Our story', 'story', p, true)}<p class="soft">What happened in each year is under Add Programmes, Festival years.</p>`,
       vision: () => html`${photo('Choose photo', 'image', p.image)}${pair('Vision in one sentence', 'line', p)}${pair('More about it', 'more', p, true)}`,
       ...Object.fromEntries(['privacy', 'terms'].map((x) => [x, () => html`<p class="soft">Start a line with ## to make it a heading.</p>${['Bn', 'En'].map((l) => html`<label class="field"><span>${l === 'Bn' ? 'Bangla' : 'English'}</span><textarea name="body${l}" rows="16" maxlength="20000">${p[`body${l}`]}</textarea></label>`)}`])),
-      home: () => html`${pair('Usual venue', 'venue', p)}${pair('Sponsor name', 'sponsor', p)}${pair('Sponsor address', 'sponsorAddress', p)}` }[k]();
+      home: () => html`${pair('Usual venue', 'venue', p)}<p class="soft">The sponsor at the bottom of every page is under Powered by.</p>` }[k]();
     return html`<h1>Page text</h1><p class="soft">Pick a page, fill in the form and publish. No code change is needed. If one language is empty, visitors see the other.</p><div class="row">${Object.entries(names).map(([id, l]) => html`<button type="button" class="btn line sm" data-act="page" data-id="${id}" aria-pressed="${String(id === k)}">${l}</button>`)}</div><form class="card stack" data-save="page" data-id="${k}">${form}${err}<div><button class="btn">Publish</button></div></form>`;
   },
   async requests() {
@@ -103,6 +109,7 @@ const SAVE = {
   notify: async (v) => { await api('POST', '/admin/notify', v); await saved('Confirmation email sent'); }, notifyLink: async (v) => { await api('POST', '/admin/notify/confirm', v); await saved('Confirmed'); },
   invite: async (v) => { await api('POST', '/admin/people', v); await saved('Invitation emailed'); },
   year: async (v) => { if (app.data.years.some((y) => y.year === v.year)) throw new Error('That year is already there'); await api('PUT', `/admin/years/${v.year}`, {}); edit.year = v.year; await saved(`${v.year} created`); },
+  sponsor: async (v) => { await api('PUT', `/admin/years/${edit.year}/sponsor`, v); await saved('Published'); },
   yearText: async (v) => { await api('PUT', `/admin/years/${edit.year}`, { ...v, published: v.published === 'on' }); await saved(); },
   show: async (v, form) => {
     const rows = [...form.querySelectorAll('[data-price]')].map((r) => Object.fromEntries([...r.querySelectorAll('[data-k]')].map((i) => [i.dataset.k, i.value.trim()]))).filter((p) => p.price !== '' || p.seats !== '' || p.type === 'new'); const prices = [];

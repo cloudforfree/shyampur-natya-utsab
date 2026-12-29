@@ -19,7 +19,7 @@ export const privacy = {
 লাইক বা মন্তব্য করতে লগইন লাগে না। আপনার লেখা নাম আর মন্তব্য সবাই দেখতে পান, তাই ফোন নম্বর বা ব্যক্তিগত তথ্য লিখবেন না। ইমেল কখনও দেখানো হয় না। লগইন করে লেখা মন্তব্য নিজেই মুছতে পারেন; লগইন ছাড়া লেখা মন্তব্য মুছতে আমাদের জানান।
 
 ## আপনার ডিভাইসে কী থাকে
-আপনার বেছে নেওয়া ভাষা, আর আপনি আগে এসেছেন কি না, যাতে দর্শক সংখ্যা দু'বার না গোনা হয়। লাইক বা মন্তব্য করলে একটি এলোমেলো নম্বর আর কোনগুলিতে লাইক দিয়েছেন তাও থাকে। লগইন করলে সেই লগইনও থাকে। বিজ্ঞাপনের কুকি আমরা ব্যবহার করি না।
+আপনার বেছে নেওয়া ভাষা, হালকা না গাঢ় রং, আর আপনি আগে এসেছেন কি না, যাতে দর্শক সংখ্যা দু'বার না গোনা হয়। লাইক বা মন্তব্য করলে একটি এলোমেলো নম্বর আর কোনগুলিতে লাইক দিয়েছেন তাও থাকে। লগইন করলে সেই লগইনও থাকে। বিজ্ঞাপনের কুকি আমরা ব্যবহার করি না।
 
 ## নিরাপত্তার জন্য
 একই জায়গা থেকে অতিরিক্ত অনুরোধ আটকাতে আপনার ইন্টারনেট ঠিকানার একটি সাংকেতিক রূপ অল্প সময়ের জন্য রাখা হয়।
@@ -50,7 +50,7 @@ Ticket requests delete themselves about six months after the date of the play. O
 You do not need to log in to like or comment. Everyone can see your comment and the name you type, so please do not write phone numbers or private details. Your email is never shown. You can delete comments you wrote while logged in; to delete one you wrote without logging in, contact us.
 
 ## What is kept on your device
-The language you chose, and whether you have visited before, so that we do not count you twice. If you like or comment, a random number and what you liked are kept too. If you log in, the login as well. We do not use advertising cookies.
+The language you chose, light or dark colours, and whether you have visited before, so that we do not count you twice. If you like or comment, a random number and what you liked are kept too. If you log in, the login as well. We do not use advertising cookies.
 
 ## To keep the site safe
 We keep a scrambled form of your internet address for a short time, to stop too many requests coming from one place.
@@ -126,4 +126,4 @@ If these terms change, the new version will be on this page. If you have a quest
 };
 
 // Fingerprints of earlier drafts. A saved page that still matches is swapped for the new draft; one that an admin has edited is left alone.
-export const oldDrafts = {"privacy": {"bodyBn": ["5e541a819a852ad8", "03dd8276602cb1d2", "4d32cf51c87e35cf"], "bodyEn": ["1b53ff7546e1fd08", "54b061edc86008f0", "cf7bb3336946cc54"]}, "terms": {"bodyBn": ["c18170718b7742d2", "2309af4d6d4a8f1f", "d08c599253da028c"], "bodyEn": ["9ce5e069a6147920", "b4bf5fabead51776", "310395b25a9fe62b"]}};
+export const oldDrafts = {"privacy": {"bodyBn": ["5e541a819a852ad8", "03dd8276602cb1d2", "4d32cf51c87e35cf", "1f50af09b2f570f8"], "bodyEn": ["1b53ff7546e1fd08", "54b061edc86008f0", "cf7bb3336946cc54", "34ffa3552321df99"]}, "terms": {"bodyBn": ["c18170718b7742d2", "2309af4d6d4a8f1f", "d08c599253da028c"], "bodyEn": ["9ce5e069a6147920", "b4bf5fabead51776", "310395b25a9fe62b"]}};

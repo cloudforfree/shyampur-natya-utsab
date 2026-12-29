@@ -9,7 +9,7 @@ export const OFFER_KINDS = ['sponsor', 'donate', 'volunteer'];
 
 const both = (...names) => names.flatMap((n) => [`${n}Bn`, `${n}En`]);
 export const PAGE_FIELDS = {
-  home: [...both('venue', 'sponsor', 'sponsorAddress')],
+  home: both('venue'),
   contact: ['phone', 'whatsapp', 'email', ...both('hours')],
   support: both('sponsor', 'donate', 'volunteer'),
   about: ['image', ...both('story')],
