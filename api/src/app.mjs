@@ -27,7 +27,7 @@ export const createApp = ({ store, auth, media, people, testSite, config, now = 
     }
     for (const [name, marks] of Object.entries(oldDrafts)) {
       const p = await store.get('PAGE', name); let changed = false;
-      for (const [k, mark] of Object.entries(marks)) if (p && createHash('sha256').update(p[k] ?? '').digest('hex').startsWith(mark)) { p[k] = seed.pages[name][k]; changed = true; }
+      for (const [k, old] of Object.entries(marks)) if (p && old.includes(createHash('sha256').update(p[k] ?? '').digest('hex').slice(0, 16))) { p[k] = seed.pages[name][k]; changed = true; }
       if (changed) await store.put(p);
     }
     // "Fourth year" used to be typed on the Home page; it now belongs to its festival year.
@@ -102,6 +102,24 @@ export const createApp = ({ store, auth, media, people, testSite, config, now = 
 
     'GET /talk/:id': async ({ id }) => (await store.list(`TALK#${await real(id)}`)).reverse().map(open),
 
+    // No login needed. A login, if there is one, puts the comment in that person's account.
+    'PUT /likes/:id': async ({ id, body, user, ip }) => {
+      const key = await real(id); const who = r.person(user, body); await limit(ip, 'like', 200);
+      const changed = body.on === true ? await store.put({ pk: `LIKE#${who}`, sk: key }, { onlyNew: true }) : await store.del(`LIKE#${who}`, key);
+      const n = changed ? await store.add('LIKES', key, 'likes', body.on === true ? 1 : -1) : ((await store.get('LIKES', key))?.likes ?? 0);
+      return { on: body.on === true, likes: n };
+    },
+    'POST /comments': async ({ body, user, ip }) => {
+      if (body.website) return { status: 'new' }; // hidden field that only robots fill in
+      const who = r.person(user, body); const name = user ? user.name : r.text(body.name, 80, 'name', true); const words = r.text(body.text, 600, 'comment', true); const on = await real(body.on);
+      const set = await settings(); if (set.commentsOpen === false) throw new Bad('comments-closed', 409);
+      await limit(ip, 'comment', 20);
+      const at = new Date(now()).toISOString(); const c = { id: `${at.replace(/\D/g, '')}-${randomUUID().slice(0, 8)}`, at, on, user: who, email: user?.email ?? '', name, team: !!user?.admin, text: words, status: 'new' };
+      // Shown at once, and admins can remove it. Links are nearly always advertising, so those wait for an admin.
+      const wait = !user?.admin && (set.checkComments === true || /https?:|www\.|\b[a-z0-9-]+\.(com|in|org|net|ru|xyz|info|top|shop)\b/i.test(`${name} ${words}`));
+      await setComment(c, wait ? 'new' : 'approved'); return { ...open(c), status: c.status };
+    },
+
     // Anyone who is logged in
     'GET /my/account': async ({ user }) => {
       const [requests, likes, by] = await Promise.all([store.list('REQUEST'), store.list(`LIKE#${user.id}`), store.list(`BY#${user.id}`)]);
@@ -109,19 +127,6 @@ export const createApp = ({ store, auth, media, people, testSite, config, now = 
       return { name: user.name, email: user.email, admin: user.admin, likes: likes.map((l) => l.sk),
         requests: requests.filter((q) => q.user === user.id).reverse().map(({ id, at, show, name, phone, area, status, seat }) => ({ id, at, show, name, phone, area, status, seat: status === 'confirmed' ? seat : '' })),
         comments: comments.reverse().map(({ id, at, on, text, status }) => ({ id, at, on, text, status })) };
-    },
-    'PUT /my/likes/:id': async ({ id, body, user }) => {
-      const key = await real(id); await limit(user.id, 'like', 200);
-      const changed = body.on === true ? await store.put({ pk: `LIKE#${user.id}`, sk: key }, { onlyNew: true }) : await store.del(`LIKE#${user.id}`, key);
-      const n = changed ? await store.add('LIKES', key, 'likes', body.on === true ? 1 : -1) : ((await store.get('LIKES', key))?.likes ?? 0);
-      return { on: body.on === true, likes: n };
-    },
-    'POST /my/comments': async ({ body, user }) => {
-      const words = r.text(body.text, 600, 'comment', true); const on = await real(body.on);
-      if ((await settings()).commentsOpen === false) throw new Bad('comments-closed', 409);
-      await limit(user.id, 'comment', 10);
-      const at = new Date(now()).toISOString(); const c = { id: `${at.replace(/\D/g, '')}-${randomUUID().slice(0, 8)}`, at, on, user: user.id, email: user.email, name: user.name, team: user.admin, text: words, status: 'new' };
-      await setComment(c, user.admin ? 'approved' : 'new'); return { ...open(c), status: c.status };
     },
     'DELETE /my/comments/:id': async ({ id, user }) => {
       const c = await store.get('COMMENT', r.id(id)); if (!c || c.user !== user.id) throw new Bad('Not found', 404);
@@ -138,7 +143,7 @@ export const createApp = ({ store, auth, media, people, testSite, config, now = 
     'GET /admin/years': async () => (await store.list('YEAR')).map(strip).sort((a, b) => b.year - a.year),
     'PUT /admin/settings': async ({ body }) => {
       const s = await settings();
-      for (const k of ['requestsOpen', 'bookingOpen', 'commentsOpen']) if (typeof body[k] === 'boolean') s[k] = body[k];
+      for (const k of ['requestsOpen', 'bookingOpen', 'commentsOpen', 'checkComments']) if (typeof body[k] === 'boolean') s[k] = body[k];
       if (s.bookingOpen) throw new Bad('Online payment is not built yet. It comes next season.');
       await store.put({ pk: 'SETTINGS', sk: 'main', ...s }); return s;
     },

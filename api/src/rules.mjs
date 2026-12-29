@@ -8,7 +8,7 @@ export const OFFER_KINDS = ['sponsor', 'donate', 'volunteer'];
 const both = (...names) => names.flatMap((n) => [`${n}Bn`, `${n}En`]);
 export const PAGE_FIELDS = {
   home: [...both('venue', 'sponsor', 'sponsorAddress')],
-  contact: ['phone', 'whatsapp', 'email', ...both('hours', 'cancel')],
+  contact: ['phone', 'whatsapp', 'email', ...both('hours')],
   support: both('sponsor', 'donate', 'volunteer'),
   about: ['image', ...both('story')],
   vision: ['image', ...both('line', 'more')],
@@ -35,6 +35,11 @@ export const id = (v) => { if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(String(v))) thr
 export const target = (v) => {
   const m = String(v ?? '').match(/^(show|photo|year)-([a-z0-9][a-z0-9-]{0,79})$/); if (!m) throw new Bad('Not found', 404);
   return { key: m[0], pk: m[1].toUpperCase(), sk: m[2] };
+};
+/** Who likes or comments: a login, or the random number that the website keeps on a visitor's device. */
+export const person = (user, b) => {
+  if (user) return user.id; if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(String(b.guest))) throw new Bad('Please reload the page and try again');
+  return `guest:${b.guest}`;
 };
 /** Indian mobile number; accepts Bangla digits, spaces and +91. */
 export const phone = (v) => {
