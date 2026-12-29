@@ -7,10 +7,17 @@ const bars = raw('<svg width="24" height="24" viewBox="0 0 24 24" fill="none" st
 const play = raw('<span class="play"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg></span>');
 const heart = raw('<svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5C5 15.5 3 12 3 8.8A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 9 2.2c0 3.2-2 6.7-9 11.7z"/></svg>');
 const face = raw('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-6.5 8-6.5s7 2 8 6.5"/></svg>');
-const sun = raw('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1l2.1-2.1M17 7l2.1-2.1"/></svg>');
-const moon = raw('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>');
-// Light or dark is kept on the device, so it needs no login.
+const palette = raw('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.6-2.2-.5-1.5.4-2.8 2-2.8H18a3 3 0 0 0 3-3c0-5.5-4-10-9-10z"/><g fill="currentColor" stroke="none"><circle cx="7.5" cy="11.5" r="1.4"/><circle cx="10.5" cy="7.5" r="1.4"/><circle cx="15.2" cy="8" r="1.4"/></g></svg>');
+// Colours are kept on the device, so they need no login. The names match [data-look] in styles.css.
+const LOOKS = () => [['night', t('নীল রাত', 'Night blue')], ['gold', t('মঞ্চের সোনা', 'Stage gold')], ['curtain', t('লাল পর্দা', 'Red curtain')], ['peacock', t('ময়ূরকণ্ঠী', 'Peacock')], ['forest', t('সবুজ বাংলা', 'Bengal green')], ['terracotta', t('পোড়ামাটি', 'Terracotta')]];
 const isLight = () => document.documentElement.dataset.mode === 'light';
+const lookNow = () => LOOKS().find(([k]) => k === document.documentElement.dataset.look)?.[0] ?? 'night';
+const setLook = (look, mode) => {
+  const d = document.documentElement.dataset; d.look = look; if (mode === 'light') d.mode = 'light'; else delete d.mode;
+  mem.set('look', look); mem.set('mode', mode === 'light' ? 'light' : null); paintBar();
+  document.querySelectorAll('[data-setlook]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.setlook === look))); document.querySelectorAll('[data-setmode]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.setmode === 'light') === isLight())));
+};
+const looks = () => html`<div class="looks"><button class="btn line sm" data-open="looks" aria-expanded="false" aria-label="${t('রং বদলান', 'Change colours')}">${palette}</button><div class="sheet" hidden><div class="choose">${[['dark', t('গাঢ়', 'Dark')], ['light', t('হালকা', 'Light')]].map(([k, l]) => html`<button class="btn line sm" data-setmode="${k}" aria-pressed="${String((k === 'light') === isLight())}">${l}</button>`)}</div><div class="six">${LOOKS().map(([k, l]) => html`<button data-setlook="${k}" aria-pressed="${String(k === lookNow())}"><i data-look="${k}"></i>${l}</button>`)}</div></div></div>`;
 const paintBar = () => { $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(); };
 // The same place shows Log in / Sign up, My account, or Admin area, depending on who is here.
 const door = () => (!app.me ? ['/login', t('লগইন / সাইন আপ', 'Log in / Sign up')] : app.me.admin ? ['/admin', t('অ্যাডমিন পাতা', 'Admin area')] : ['/account', t('আমার অ্যাকাউন্ট', 'My account')]);
@@ -28,7 +35,7 @@ const item = (m, i) => html`<div class="item">${m.years
   : html`<a class="pill ${isHere(m.to) && 'here'}" href="${m.to}" ${isHere(m.to) ? raw('aria-current="page"') : ''}>${m.label}</a>`}</div>`;
 
 const header = () => {
-  $('#top').innerHTML = html`<div class="bar"><div class="brandrow"><a class="brand" href="/">${brand()}</a><div class="row tools">${app.data && html`<a class="btn line sm door" href="${door()[0]}" aria-label="${door()[1]}">${face}<span>${door()[1]}</span></a>`}<button class="btn line sm mode" data-mode-switch aria-label="${isLight() ? t('গাঢ় রং', 'Dark mode') : t('হালকা রং', 'Light mode')}">${isLight() ? moon : sun}</button><button class="btn line sm" data-lang>${t('EN', 'বাংলা')}</button></div></div>${app.data && html`<nav class="menu" aria-label="${t('মেনু', 'Menu')}"></nav>`}</div>`;
+  $('#top').innerHTML = html`<div class="bar"><div class="brandrow"><a class="brand" href="/">${brand()}</a><div class="row tools">${app.data && html`<a class="btn line sm door" href="${door()[0]}" aria-label="${door()[1]}">${face}<span>${door()[1]}</span></a>`}${looks()}<button class="btn line sm" data-lang>${t('EN', 'বাংলা')}</button></div></div>${app.data && html`<nav class="menu" aria-label="${t('মেনু', 'Menu')}"></nav>`}</div>`;
   fit();
 };
 let shown = '';
@@ -211,7 +218,7 @@ export const postName = (posts, id) => (POSTS[id] ? t(...POSTS[id]) : say(posts.
 export const render = async ({ keepScroll = false } = {}) => {
   const [, name = '', arg] = location.pathname.split('/').map(decodeURIComponent); document.title = brand();
   $('dialog')?.close(); document.documentElement.lang = lang.now; step = {}; header(); footer();
-  if (name === 'admin') { if (!app.me) return go('/login', true); if (!app.me.admin) return go('/account', true); page.innerHTML = html`<p>Loading…</p>`; const admin = await import('./admin.js').catch(() => null); return !admin ? sorry() : admin.openAdmin(page, arg || 'overview'); }
+  if (name === 'admin') { if (!app.me) return go('/login', true); if (!app.me.admin) return go('/account', true); if (!$('.admin', page)) page.innerHTML = html`<p>Loading…</p>`; const admin = await import('./admin.js').catch(() => null); return !admin ? sorry() : admin.openAdmin(page, arg || 'overview'); }
   if (name === 'account' && !app.me) return go('/login', true);
   if (['login', 'signup'].includes(name) && app.me) return go(door()[0], true);
   if (name === 'account') await reloadMe();
@@ -221,7 +228,9 @@ export const render = async ({ keepScroll = false } = {}) => {
   fillTalk(); return undefined;
 };
 export const go = (path, replace) => { history[replace ? 'replaceState' : 'pushState']({}, '', path); return render(); };
-export const reload = async () => { app.data = await api('GET', '/site'); };
+let asked = 0;
+/** Gets the site's content again. If two are on their way, only the newer one counts. */
+export const reload = async () => { const n = ++asked; const data = await api('GET', '/site'); if (n === asked || !app.data) { app.data = data; app.at = Date.now(); } };
 export const forget = () => { auth.signOut(); app.me = null; };
 export const reloadMe = async () => {
   if (!auth.in) { app.me = null; return; }
@@ -233,14 +242,15 @@ addEventListener('popstate', () => render());
 document.addEventListener('click', (e) => {
   const at = (s) => e.target.closest(s); let el;
   if ((el = at('[data-open]'))) { const on = el.getAttribute('aria-expanded') !== 'true'; closeMenus(el); el.setAttribute('aria-expanded', String(on)); el.nextElementSibling.hidden = !on; return; }
-  if (!at('nav.menu') || at('nav.menu a')) closeMenus();
+  if (!at('nav.menu, .looks') || at('nav.menu a')) closeMenus();
   if (at('[data-lang]')) { lang.set(lang.now === 'bn' ? 'en' : 'bn'); render({ keepScroll: true }); return; }
   if ((el = at('[data-video]'))) { const f = document.createElement('div'); f.className = 'video'; f.innerHTML = html`<iframe src="https://www.youtube-nocookie.com/embed/${el.dataset.video}?autoplay=1" title="${el.getAttribute('aria-label')}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`; el.replaceWith(f); return; }
   if ((el = at('[data-askfor]'))) { openAsk(el.dataset.askfor); return; }
   if ((el = at('dialog')) && (at('[data-close]') || e.target === el || at('a'))) el.close();
   if ((el = at('[data-showform]'))) { el.hidden = true; el.nextElementSibling.hidden = false; el.nextElementSibling.scrollIntoView({ block: 'nearest' }); $('[name=name]', el.nextElementSibling).focus(); return; }
   if ((el = at('[data-kind]'))) { const f = el.closest('form'); f.querySelectorAll('[data-kind]').forEach((b) => b.setAttribute('aria-pressed', String(b === el))); f.kind.value = el.dataset.kind; return; }
-  if (at('[data-mode-switch]')) { const light = !isLight(); if (light) document.documentElement.dataset.mode = 'light'; else delete document.documentElement.dataset.mode; mem.set('mode', light ? 'light' : null); paintBar(); header(); $('[data-mode-switch]').focus(); return; }
+  if ((el = at('[data-setlook]'))) { setLook(el.dataset.setlook, isLight() ? 'light' : 'dark'); return; }
+  if ((el = at('[data-setmode]'))) { setLook(lookNow(), el.dataset.setmode); return; }
   if ((el = at('[data-like]'))) { like(el); return; }
   if (at('[data-out]')) { forget(); go('/', true); return; }
   if ((el = at('[data-drop]'))) { if (confirm(t('মন্তব্যটি মুছে দেবেন?', 'Delete this comment?'))) { el.disabled = true; api('DELETE', `/my/comments/${el.dataset.drop}`).then(() => render({ keepScroll: true })).catch((err) => { el.disabled = false; toast(formError(err.message)); }); } return; }
