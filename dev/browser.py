@@ -24,6 +24,9 @@ try:
         for w in (320,390,820,1280):
             g.set_viewport_size({'width':w,'height':800}); g.goto(f'{L}/{x}'); g.wait_for_selector('#page h1'); wide=g.evaluate('document.documentElement.scrollWidth'); 
             if wide>w: ok(f'/{x} fits {w} (is {wide})',False)
+    for x in ['login','tickets','support']:
+        g.set_viewport_size({'width':1280,'height':900}); g.goto(f'{L}/{x}'); g.wait_for_selector('form'); tall=g.evaluate('''[...document.querySelectorAll('form .field')].filter(f=>f.offsetHeight&&!f.querySelector('textarea')&&f.offsetHeight>130).length'''); ok(f'/{x} form has no big gaps',tall==0)
+        g.screenshot(path=f'{out}/form-{x}.png')
     ok('no sideways scrolling anywhere',not any('fits' in x for x in bad)); g.goto(L+'/privacy'); g.wait_for_selector('#page h2'); ok('privacy page',g.locator('#page h2').count()==9 and g.locator('footer a[href="/terms"]').count()==1); g.set_viewport_size({'width':390,'height':844}); g.screenshot(path=out+'/privacy-phone.png')
     seen={}
     for w in (600,700,820,1000,1280):
@@ -51,7 +54,9 @@ try:
     a.set_viewport_size({'width':390,'height':844}); wide=0
     for k in ['overview','programmes','gallery','team','pages','requests','offers']: tab(k); a.wait_for_timeout(150); wide=max(wide,a.evaluate('document.documentElement.scrollWidth'))
     ok(f'admin fits a phone ({wide})',wide<=390); a.click('[data-act=signOut]'); a.wait_for_selector('.hero'); a.goto(L+'/admin'); a.wait_for_selector('[data-form=login]'); ok('logged out',True)
-    t=ctx(390); t.goto('http://localhost:8092/archive'); t.wait_for_selector('[data-form=login]'); ok('test site hides everything until login',t.locator('nav.menu').count()==0 and t.is_visible('#ribbon')); t.fill('[name=email]','admin@example.com'); t.fill('[name=password]','longenough1'); t.click('form .btn.full'); t.wait_for_selector('.switches'); ok('test site opens for admin',t.is_visible('#ribbon'))
+    t=ctx(390); T='http://localhost:8092'; t.goto(T+'/'); t.wait_for_selector('.hero'); ok('test site home opens without login',t.locator('nav.menu').count()>0 and t.is_visible('#ribbon'))
+    for x in ['archive','tickets','gallery','journey','vision','team','support','contact','privacy','terms']: t.goto(f'{T}/{x}'); t.wait_for_selector('main h1'); ok(f'test site /{x} needs no login',t.locator('[data-form=login]').count()==0)
+    t.goto(T+'/admin'); t.wait_for_selector('[data-form=login]'); ok('test site admin still needs login',True); t.fill('[name=email]','admin@example.com'); t.fill('[name=password]','longenough1'); t.click('form .btn.full'); t.wait_for_selector('.switches'); ok('test site opens for admin',t.is_visible('#ribbon')); t.click('[data-act=signOut]'); t.wait_for_selector('.hero'); ok('test site still open after logging out',True)
     ok('no script errors',not (g.errs+a.errs+d.errs+t.errs+late.errs)); print(g.errs+a.errs+d.errs+t.errs)
 finally:
   for x in procs: x.kill()

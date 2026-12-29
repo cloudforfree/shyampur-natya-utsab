@@ -43,23 +43,37 @@ This creates everything in this table, so there is nothing to type into GitHub b
 
 In each AWS account it creates one role (`snu-deploy-test` or `snu-deploy-live`) and one bucket for Terraform state. If you already have only one AWS account to use, put the same number in both places. Keep the `terraform.tfstate` file it leaves on your computer, or move it to the bucket with `backend.tf.example`.
 
-**4. First push.** Back in the main folder:
+**4. Make the two branches, empty.** GitHub needs a branch before a pull request can point at it. These hold one empty commit and no code, so nothing is deployed.
 
 ```
-git init -b test && git add -A && git commit -m "First version"
+git init -b test
+git commit --allow-empty -m "Start"
 git remote add origin https://github.com/YOUR-ORG/shyampur-natya-utsab.git
-git push -u origin test
+git push origin test test:master
+gh repo edit --default-branch test
 ```
 
-The Actions run shows the CloudFront link when it finishes, and the super admin gets an email with a first password. When you are happy with the test site, make it live with `git push origin test:master`.
+**5. Lock them.** Set `protect_branches = true` in `infra/bootstrap/terraform.tfvars` and run `terraform apply` there. From now on nothing reaches `test` or `master` without a pull request that passes the checks.
 
-**5. Lock the branches.** Set `protect_branches = true` in `terraform.tfvars` and run `terraform apply` again. From then on every change needs a pull request that passes the checks.
+**6. The first version, like every later one, goes through a feature branch.**
+
+```
+git checkout -b feature/first-version
+git add -A
+git commit -m "First version"
+git push -u origin feature/first-version
+gh pr create --base test --fill
+gh pr checks --watch
+gh pr merge --merge
+```
+
+Merging builds the test site. The Actions run shows the CloudFront link, and the super admin gets an email with a first password. When you are happy with it, open a pull request from `test` to `master` for the live site.
 
 ## Everyday work
 
 `feature branch` → pull request to `test` → try it on the test link → pull request from `test` to `master` → live.
 
-The test website shows nothing until an admin logs in, carries a red TEST SITE bar and is hidden from search engines. The live admin page can switch it off and on (this takes a few minutes).
+The test website opens for anyone who has its link; only the admin pages need a login. It carries a red TEST SITE bar and asks search engines not to list it. The live admin page can switch it off and on (this takes a few minutes).
 
 ## Switching on the domain
 

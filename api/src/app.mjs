@@ -15,7 +15,6 @@ const slug = (s) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-'
  *   testSite - { get(), set(on) } | null (live only)
  */
 export const createApp = ({ store, auth, media, people, testSite, config, now = Date.now }) => {
-  const isTest = config.environment === 'test';
   let seeded = false;
   const ensureSeed = async () => {
     if (seeded) return;
@@ -178,8 +177,7 @@ export const createApp = ({ store, auth, media, people, testSite, config, now = 
       for (const t of table) {
         const m = t.method === method && path.match(t.re); if (!m) continue;
         const user = await auth(headers.authorization);
-        // The test site is for admins only, except the bit the login page needs.
-        if ((t.admin || (isTest && path !== '/config')) && !user?.admin) throw new Bad('login', 401);
+        if (t.admin && !user?.admin) throw new Bad('login', 401);
         let data = {};
         if (body) { try { data = JSON.parse(body); } catch { throw new Bad('Not valid'); } if (!data || typeof data !== 'object') throw new Bad('Not valid'); }
         if (path !== '/config') await ensureSeed();

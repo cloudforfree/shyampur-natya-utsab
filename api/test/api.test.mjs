@@ -53,9 +53,10 @@ test('one address cannot flood the form, others still can use it', async () => {
   assert.equal((await call('POST /requests', ask)).status, 429); assert.equal((await call('POST /requests', ask, null, '2.2.2.2')).status, 200);
 });
 test('hidden robot field saves nothing', async () => { const { call } = make(); await call('POST /requests', { ...ask, website: 'x' }); assert.equal((await call('GET /admin/requests', null, 'a')).body.length, 0); });
-test('test site shows nothing without an admin login', async () => {
+test('test site is open to visitors, but its admin area is not', async () => {
   const { call } = make({ environment: 'test' }); assert.equal((await call('GET /config')).status, 200);
-  for (const x of ['GET /site', 'POST /visit']) assert.equal((await call(x)).status, 401); assert.equal((await call('GET /site', null, 'a')).status, 200);
+  for (const x of ['GET /site', 'POST /visit']) assert.equal((await call(x)).status, 200);
+  for (const x of ['GET /admin/me', 'GET /admin/requests']) assert.equal((await call(x)).status, 401); assert.equal((await call('GET /admin/me', null, 'a')).status, 200);
 });
 test('every admin route needs an admin', async () => {
   const { call } = make();

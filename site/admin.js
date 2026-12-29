@@ -100,7 +100,7 @@ const SAVE = {
 };
 const sure = (what) => confirm(`Remove ${what}? This cannot be undone.`);
 const ACT = {
-  signOut: async () => { auth.signOut(); if (app.config.environment === 'test') app.data = null; await go('/', true); },
+  signOut: async () => { auth.signOut(); await go('/', true); },
   removeAdmin: async (id) => { if (sure(id)) { await api('POST', '/admin/people/remove', { email: id }); await saved('Removed'); } },
   editShow: async (id) => { edit.show = id; await draw(); $('#edit').scrollIntoView(); }, editMember: async (id) => { edit.member = id; await draw(); $('#edit').scrollIntoView(); },
   cancelEdit: async () => { edit.show = edit.member = null; await draw(); },

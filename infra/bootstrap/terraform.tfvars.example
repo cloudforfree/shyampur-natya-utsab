@@ -1,9 +1,0 @@
-# Copy to terraform.tfvars and fill in. terraform.tfvars is never committed.
-test_profile      = "snu-test"
-test_account_id   = "000000000000"
-live_profile      = "snu-live"
-live_account_id   = "000000000000"
-github_owner      = "cloudforfree"
-super_admin_email = "name@example.com"
-
-# protect_branches = true    # after the first push
