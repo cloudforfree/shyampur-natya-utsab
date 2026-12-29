@@ -1,10 +1,14 @@
 import { $, api, auth, day, html, lang, loginError, mem, num, raw, say, setConfig, started, t, time, toast } from './lib.js';
 
-const app = { data: null, config: null }; export { app };
+const app = { data: null, config: null, me: null, back: null }; export { app };
 const page = $('#page');
 const arrow = raw('<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>');
 const bars = raw('<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>');
 const play = raw('<span class="play"><svg width="26" height="26" viewBox="0 0 24 24" fill="#1a1410" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg></span>');
+const heart = raw('<svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5C5 15.5 3 12 3 8.8A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 9 2.2c0 3.2-2 6.7-9 11.7z"/></svg>');
+const face = raw('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-6.5 8-6.5s7 2 8 6.5"/></svg>');
+// The same place shows Log in / Sign up, My account, or Admin area, depending on who is here.
+const door = () => (!app.me ? ['/login', t('লগইন / সাইন আপ', 'Log in / Sign up')] : app.me.admin ? ['/admin', t('অ্যাডমিন পাতা', 'Admin area')] : ['/account', t('আমার অ্যাকাউন্ট', 'My account')]);
 const soon = () => html`<p class="notice">${t('শীঘ্রই আসছে।', 'Coming soon.')}</p>`;
 const brand = () => t('শ্যামপুর নাট্য উৎসব', 'Shyampur Natya Utsab');
 
@@ -19,7 +23,7 @@ const item = (m, i) => html`<div class="item">${m.years
   : html`<a class="pill ${isHere(m.to) && 'here'}" href="${m.to}" ${isHere(m.to) ? raw('aria-current="page"') : ''}>${m.label}</a>`}</div>`;
 
 const header = () => {
-  $('#top').innerHTML = html`<div class="bar"><div class="brandrow"><a class="brand" href="/">${brand()}</a><button class="btn line sm" data-lang>${t('EN', 'বাংলা')}</button></div>${app.data && html`<nav class="menu" aria-label="${t('মেনু', 'Menu')}"></nav>`}</div>`;
+  $('#top').innerHTML = html`<div class="bar"><div class="brandrow"><a class="brand" href="/">${brand()}</a><div class="row tools">${app.data && html`<a class="btn line sm door" href="${door()[0]}" aria-label="${door()[1]}">${face}<span>${door()[1]}</span></a>`}<button class="btn line sm" data-lang>${t('EN', 'বাংলা')}</button></div></div>${app.data && html`<nav class="menu" aria-label="${t('মেনু', 'Menu')}"></nav>`}</div>`;
   fit();
 };
 let shown = '';
@@ -43,7 +47,7 @@ const footer = () => {
   $('#foot').innerHTML = html`${app.data && html`<nav class="tabs" aria-label="${t('আরও তথ্য', 'More information')}"><div>${[['/journey', t('আমাদের কথা', 'About us')], ['/contact', t('যোগাযোগ', 'Contact us')], ['/support', t('সহায়তা', 'Support')]].map(([to, l]) => html`<a href="${to}" ${isHere(to) ? raw('aria-current="page"') : ''}>${l}</a>`)}</div></nav>
   <div class="power">${say(h, 'sponsor') && html`<div class="who"><img src="/assets/sponsor.jpg" alt=""><div><div class="small dim">Powered by</div><div>${say(h, 'sponsor')}</div></div></div><div class="small dim">${say(h, 'sponsorAddress')}</div>`}
   <div class="small dim">${t('এখন পর্যন্ত ওয়েবসাইট দেখেছেন: ', 'Visitors so far: ')}<b class="gold">${num(app.data.visitors)}</b>${t(' জন', '')}</div>
-  <div class="row small"><a href="/privacy">${t('গোপনীয়তা নীতি', 'Privacy policy')}</a><a href="/terms">${t('শর্তাবলী', 'Terms and conditions')}</a></div><a class="small" href="${auth.in ? '/admin' : '/login'}">${auth.in ? t('অ্যাডমিন পাতা', 'Admin area') : t('অ্যাডমিন লগইন', 'Admin login')}</a></div>`}`;
+  <div class="row small"><a href="/privacy">${t('গোপনীয়তা নীতি', 'Privacy policy')}</a><a href="/terms">${t('শর্তাবলী', 'Terms and conditions')}</a></div><a class="small" href="${door()[0]}">${door()[1]}</a></div>`}`;
 };
 
 /* ---- pieces ---- */
@@ -56,10 +60,34 @@ const TYPES = () => ({ general: '', adult: t('প্রাপ্তবয়স�
 const current = () => app.data.years.find((y) => app.data.shows.some((s) => s.year === y.year))?.year ?? app.data.years[0]?.year;
 const field = (label, input) => html`<label class="field"><span>${label}</span>${input}</label>`;
 const trap = html`<label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>`;
-const contactFields = () => html`${field(t('নাম', 'Name'), html`<input name="name" required maxlength="80" autocomplete="name">`)}${field(t('ফোন নম্বর', 'Phone number'), html`<input name="phone" required type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="${t('১০ সংখ্যার মোবাইল নম্বর', '10-digit mobile number')}">`)}`;
+const contactFields = () => html`${field(t('নাম', 'Name'), html`<input name="name" required maxlength="80" autocomplete="name" value="${app.me?.name ?? ''}">`)}${field(t('ফোন নম্বর', 'Phone number'), html`<input name="phone" required type="tel" inputmode="tel" autocomplete="tel" maxlength="20" value="${app.me?.requests[0]?.phone ?? ''}" placeholder="${t('১০ সংখ্যার মোবাইল নম্বর', '10-digit mobile number')}">`)}`;
 const agree = () => html`<p class="small dim">${t('জমা দিলে আপনি আমাদের ', 'By sending this you agree to our ')}<a href="/terms">${t('শর্তাবলী', 'terms')}</a>${t(' মেনে নিচ্ছেন। ', '. ')}<a href="/privacy">${t('গোপনীয়তা নীতি', 'Privacy policy')}</a></p>`;
 const requestForm = (select) => html`<form class="card stack" data-form="request" novalidate><h2>${t('আপনার তথ্য দিন', 'Your details')}</h2>${select}${contactFields()}${field(t('ঠিকানা / এলাকা', 'Address / area'), html`<input name="area" maxlength="120" placeholder="${t('যেমন: বানেশ্বরপুর, শ্যামপুর', 'e.g. Baneswarpur, Shyampur')}">`)}${trap}<p class="error" role="alert" hidden></p><button class="btn full">${t('জমা দিন', 'Send')}</button><p class="small dim">${t('আপনার নম্বর শুধু টিকিটের যোগাযোগের জন্য ব্যবহার হবে।', 'Your number is used only to contact you about tickets.')}</p>${agree()}</form>`;
-const formError = (m) => ({ phone: t('ঠিক ১০ সংখ্যার মোবাইল নম্বর দিন।', 'Please enter a 10-digit Indian mobile number.'), 'name is required': t('আপনার নাম লিখুন।', 'Please enter your name.'), started: t('এই নাটকের টিকিট নেওয়ার সময় শেষ। নাটক শুরু হয়ে গেছে।', 'Tickets for this play have closed. The show has started.'), closed: t('টিকিটের অনুরোধ এখন বন্ধ আছে।', 'Ticket requests are closed for now.'), 'slow-down': t('অনেকগুলি অনুরোধ এসেছে। একটু পরে আবার করুন।', 'Too many requests. Please try again in a few minutes.') })[m] ?? t('পাঠানো গেল না। ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'That did not send. Check your connection and try again.');
+const formError = (m) => ({ phone: t('ঠিক ১০ সংখ্যার মোবাইল নম্বর দিন।', 'Please enter a 10-digit Indian mobile number.'), 'name is required': t('আপনার নাম লিখুন।', 'Please enter your name.'), started: t('এই নাটকের টিকিট নেওয়ার সময় শেষ। নাটক শুরু হয়ে গেছে।', 'Tickets for this play have closed. The show has started.'), closed: t('টিকিটের অনুরোধ এখন বন্ধ আছে।', 'Ticket requests are closed for now.'), 'comment is required': t('মন্তব্য লিখুন।', 'Please write a comment.'), 'comments-closed': t('মন্তব্য এখন বন্ধ আছে।', 'Comments are closed for now.'), login: t('আবার লগইন করুন।', 'Please log in again.'), 'slow-down': t('অনেকগুলি অনুরোধ এসেছে। একটু পরে আবার করুন।', 'Too many requests. Please try again in a few minutes.') })[m] ?? t('পাঠানো গেল না। ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'That did not send. Check your connection and try again.');
+
+/* ---- likes and comments: under a play, a gallery photo and a festival year ---- */
+const likeButton = (key) => { const on = !!app.me?.likes.includes(key); return html`<button class="btn line sm like" data-like="${key}" aria-pressed="${String(on)}">${heart}<span>${t('লাইক', 'Like')}</span><b>${num(app.data.likes[key]?.likes ?? 0)}</b></button>`; };
+const ago = (iso) => day(new Date(Date.parse(iso) + 19_800_000).toISOString());
+const talk = (key) => html`<section class="card stack talk" data-talk="${key}"><div class="row between"><h2>${t('মন্তব্য', 'Comments')}</h2>${likeButton(key)}</div><div data-said aria-live="polite"><p class="dim">${t('আসছে…', 'Loading…')}</p></div>
+  ${app.data.settings.commentsOpen && (app.me ? html`<form class="stack s" data-form="comment" data-on="${key}" novalidate>${field(t('আপনার মন্তব্য', 'Your comment'), html`<textarea name="text" maxlength="600" required></textarea>`)}<p class="error" role="alert" hidden></p><div class="row"><button class="btn sm">${t('মন্তব্য পাঠান', 'Send comment')}</button></div>${!app.me.admin && html`<p class="small dim">${t('অ্যাডমিন দেখে অনুমোদন করলে সবাই দেখতে পাবেন। আপনার নাম দেখানো হবে, ইমেল নয়।', 'It appears once an admin approves it. Your name is shown, your email is not.')}</p>`}</form>`
+    : html`<p class="soft"><a href="/login" data-back>${t('লগইন বা সাইন আপ করে', 'Log in or sign up')}</a>${t(' মন্তব্য লিখুন।', ' to write a comment.')}</p>`)}</section>`;
+const fillTalk = async () => {
+  const box = $('[data-talk]', page); if (!box) return; const said = $('[data-said]', box);
+  try {
+    const list = await api('GET', `/talk/${box.dataset.talk}`);
+    said.innerHTML = html`${list.length ? list.map((c) => html`<div class="said"><div><b>${c.name || t('আয়োজক', 'Organiser')}</b>${c.team && html` <span class="tag">${t('আয়োজক', 'Organiser')}</span>`} <span class="dim small">${ago(c.at)}</span></div><p class="pre soft">${c.text}</p></div>`) : html`<p class="dim">${t('এখনও কোনো মন্তব্য নেই।', 'No comments yet.')}</p>`}`;
+  } catch { said.innerHTML = html`<p class="dim">${t('মন্তব্য আনা গেল না।', 'The comments did not load.')}</p>`; }
+};
+const like = async (b) => {
+  const key = b.dataset.like; if (!app.me) { app.back = location.pathname; toast(t('লাইক দিতে লগইন করুন।', 'Please log in to like this.')); return go('/login'); }
+  b.disabled = true;
+  try {
+    const r = await api('PUT', `/my/likes/${key}`, { on: !app.me.likes.includes(key) });
+    app.me.likes = app.me.likes.filter((k) => k !== key).concat(r.on ? [key] : []); app.data.likes[key] = { comments: 0, ...app.data.likes[key], likes: r.likes };
+    b.setAttribute('aria-pressed', String(r.on)); $('b', b).textContent = num(r.likes);
+  } catch (e) { if (e.status === 401) { forget(); app.back = location.pathname; return go('/login'); } toast(formError(e.message)); } finally { b.disabled = false; }
+  return undefined;
+};
 
 /* ---- pages ---- */
 const yearPicker = (base, year) => html`<label class="field"><span>${t('বছর বেছে নিন', 'Choose a year')}</span><select data-year="${base}">${app.data.years.map((y) => html`<option value="${y.year}" ${y.year === year ? raw('selected') : ''}>${num(y.year)}</option>`)}</select></label>`;
@@ -82,23 +110,27 @@ const views = {
     return html`<div class="stack"><a href="/archive/${s.year}">← ${t('সব নাটক', 'All plays')}</a><div class="two">${s.poster ? html`<img class="poster" src="${s.poster}" alt="${t(`${say(s, 'title')} নাটকের পোস্টার`, `${say(s, 'title')} poster`)}">` : ''}
     <div class="stack"><div><h1>${say(s, 'title')}</h1><p class="dim">${say(s, 'group')}</p></div><dl class="facts"><dt>${t('তারিখ', 'Date')}</dt><dd>${day(s.startsAt)}</dd><dt>${t('সময়', 'Time')}</dt><dd>${time(s.startsAt)}</dd><dt>${t('স্থান', 'Venue')}</dt><dd>${say(app.data.pages.home, 'venue')}</dd></dl>${paras(say(s, 'note'))}
     ${s.trailer && html`<section class="stack s"><h2>${t('ট্রেলার', 'Trailer')}</h2>${video(s.trailer, say(s, 'title'), s.poster)}</section>`}
-    ${s.prices.length > 0 && html`<section class="card"><h2>${t('টিকিটের দাম', 'Ticket prices')}</h2><div>${s.prices.map((p) => html`<div class="price"><b>₹${num(p.price)}</b>${!plain && html`<span>${name[p.type]}</span>`}<span class="soft">${num(p.seats)} ${t('আসন', 'seats')}</span></div>`)}</div></section>`}${action}</div></div></div>`;
+    ${s.prices.length > 0 && html`<section class="card"><h2>${t('টিকিটের দাম', 'Ticket prices')}</h2><div>${s.prices.map((p) => html`<div class="price"><b>₹${num(p.price)}</b>${!plain && html`<span>${name[p.type]}</span>`}<span class="soft">${num(p.seats)} ${t('আসন', 'seats')}</span></div>`)}</div></section>`}${action}</div></div>${talk(`show-${s.id}`)}</div>`;
   },
   tickets() {
     const open = app.data.shows.filter((s) => s.year === current() && !started(s));
     if (!app.data.settings.requestsOpen || !open.length) return html`<div class="narrow stack"><h1>${formError('closed')}</h1><p class="soft">${t('আবার শুরু হলে এই পাতাতেই জানানো হবে।', 'We will announce it here when they open again.')}</p><a class="btn" href="/">${t('এ বছরের অনুষ্ঠান দেখুন', 'See this year’s programme')}</a></div>`;
-    return html`<div class="narrow stack"><div class="stack s"><h1>${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</h1><p class="soft">${t('আগ্রহ জানান, আয়োজকরা আপনাকে ফোন করবেন। অ্যাকাউন্ট লাগবে না।', 'Tell us you are interested and the organisers will call you. No account needed.')}</p></div>
+    return html`<div class="narrow stack"><div class="stack s"><h1>${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</h1><p class="soft">${t('আগ্রহ জানান, আয়োজকরা আপনাকে ফোন করবেন। অ্যাকাউন্ট ছাড়াও পারবেন; লগইন করলে নিজের অনুরোধ ও আসন নম্বর দেখতে পাবেন।', 'Tell us you are interested and the organisers will call you. You do not need an account, but if you log in you can see your requests and seat numbers.')}</p></div>
     ${requestForm(field(t('কোন নাটক দেখবেন?', 'Which play?'), html`<select name="show">${open.map((s) => html`<option value="${s.id}">${say(s, 'title')}, ${day(s.startsAt)}, ${time(s.startsAt)}</option>`)}</select>`))}</div>`;
   },
   archive(y) {
     const year = pickYear(y, current()); if (!year) return soon(); const list = app.data.shows.filter((s) => s.year === year.year);
     return html`<div class="wide stack"><div class="stack s"><h1>${t('নাট্যপঞ্জি', 'Festival archive')}</h1><p class="soft">${t('প্রতি বছরের উৎসবে কী কী নাটক হয়েছে, এক জায়গায়।', 'Every play from every festival year, in one place.')}</p></div>${yearPicker('/archive', year.year)}<h2>${t('উৎসব', 'Festival')} ${num(year.year)}</h2>
-    <div class="list">${list.length ? list.map((s) => html`<a class="line-item" href="/show/${s.id}">${s.poster && html`<img src="${s.poster}" alt="" loading="lazy">`}<span><b>${say(s, 'title')}</b><br><span class="dim">${say(s, 'group')}</span><br><span class="gold">${day(s.startsAt)}</span></span></a>`) : soon()}</div></div>`;
+    <div class="list">${list.length ? list.map((s) => html`<a class="line-item" href="/show/${s.id}">${s.poster && html`<img src="${s.poster}" alt="" loading="lazy">`}<span><b>${say(s, 'title')}</b><br><span class="dim">${say(s, 'group')}</span><br><span class="gold">${day(s.startsAt)}</span></span></a>`) : soon()}</div>${talk(`year-${year.year}`)}</div>`;
+  },
+  photo(id) {
+    const p = app.data.photos.find((x) => x.id === id); if (!p) return views.missing();
+    return html`<div class="wide stack"><a href="/gallery/${p.year}">← ${t('গ্যালারি', 'Gallery')} ${num(p.year)}</a><h1>${say(p, 'caption') || `${t('উৎসব', 'Festival')} ${num(p.year)}`}</h1>${p.video ? video(p.video, say(p, 'caption')) : html`<img class="poster" src="${p.src}" alt="${say(p, 'caption')}">`}${talk(`photo-${p.id}`)}</div>`;
   },
   gallery(y) {
     const { photos, years } = app.data; const year = pickYear(y, years.find((x) => photos.some((p) => p.year === x.year))?.year); if (!year) return soon(); const list = photos.filter((p) => p.year === year.year);
     return html`<div class="stack"><div class="stack s"><h1>${t('গ্যালারি', 'Gallery')}</h1><p class="soft">${t('মঞ্চ, মহড়া আর দর্শকের মুহূর্ত, বছর ধরে সাজানো।', 'Moments from the stage, rehearsals and audience, year by year.')}</p></div><div class="narrow" style="margin:0">${yearPicker('/gallery', year.year)}</div><h2>${t('উৎসব', 'Festival')} ${num(year.year)}</h2>${paras(say(year, 'about'))}
-    ${list.length ? html`<div class="photos">${list.map((p) => html`<figure>${p.video ? video(p.video, say(p, 'caption')) : html`<a href="${p.src}" target="_blank" rel="noopener"><img src="${p.src}" alt="${say(p, 'caption')}" loading="lazy"></a>`}${say(p, 'caption') && html`<figcaption>${say(p, 'caption')}</figcaption>`}</figure>`)}</div>` : soon()}</div>`;
+    ${list.length ? html`<div class="photos">${list.map((p) => html`<figure>${p.video ? video(p.video, say(p, 'caption')) : html`<a href="/photo/${p.id}"><img src="${p.src}" alt="${say(p, 'caption') || t('উৎসবের ছবি', 'Festival photo')}" loading="lazy"></a>`}${say(p, 'caption') && html`<figcaption>${say(p, 'caption')}</figcaption>`}<div class="row under">${likeButton(`photo-${p.id}`)}<a href="/photo/${p.id}">${t('মন্তব্য', 'Comments')} (${num(app.data.likes[`photo-${p.id}`]?.comments ?? 0)})</a></div></figure>`)}</div>` : soon()}</div>`;
   },
   journey() {
     const p = app.data.pages.about; const years = [...app.data.years].reverse().filter((y) => say(y, 'about') || app.data.shows.some((s) => s.year === y.year));
@@ -130,25 +162,50 @@ const views = {
     return html`<div class="wide stack"><h1>${t(bn, en)}</h1>${say(app.data.pages[k], 'body').split(/\n+(?=## )/).map((part) => { const m = part.match(/^## (.*)\n?([\s\S]*)$/); return m ? html`<section class="stack s"><h2>${m[1]}</h2>${paras(m[2].trim())}</section>` : paras(part); })}</div>`;
   },
   login() {
-    return html`<div class="narrow stack"><div class="stack s"><h1>${t('লগইন', 'Log in')}</h1></div><form class="card stack" data-form="login">${field(t('ইমেল', 'Email'), html`<input name="email" type="email" required autocomplete="username">`)}<div class="field" data-step="password">${field(t('পাসওয়ার্ড', 'Password'), html`<input name="password" type="password" autocomplete="current-password">`)}</div>
+    return html`<div class="narrow stack"><h1>${t('লগইন', 'Log in')}</h1>${tabs('login')}<form class="card stack" data-form="login">${field(t('ইমেল', 'Email'), html`<input name="email" type="email" required autocomplete="username">`)}<div class="field" data-step="password">${field(t('পাসওয়ার্ড', 'Password'), html`<input name="password" type="password" autocomplete="current-password">`)}</div>
     <div class="field" data-step="code" hidden>${field(t('ইমেলে আসা কোড', 'Code from your email'), html`<input name="code" inputmode="numeric" autocomplete="one-time-code">`)}</div><div class="field" data-step="new" hidden>${field(t('নতুন পাসওয়ার্ড', 'New password'), html`<input name="fresh" type="password" autocomplete="new-password" minlength="10">`)}<span class="small dim">${loginError({ message: 'InvalidPasswordException' })}</span></div>
     <p class="error" role="alert" hidden></p><button class="btn full">${t('লগইন করুন', 'Log in')}</button><button type="button" class="link" data-forgot>${t('পাসওয়ার্ড ভুলে গেছি', 'I forgot my password')}</button></form></div>`;
   },
+  signup() {
+    return html`<div class="narrow stack"><h1>${t('সাইন আপ', 'Sign up')}</h1>${tabs('signup')}<form class="card stack" data-form="signup"><div class="stack" data-step="who">${field(t('নাম', 'Name'), html`<input name="name" required maxlength="80" autocomplete="name">`)}${field(t('ইমেল', 'Email'), html`<input name="email" type="email" required autocomplete="username">`)}${field(t('পাসওয়ার্ড', 'Password'), html`<input name="password" type="password" required minlength="10" autocomplete="new-password">`)}<p class="small dim">${loginError({ message: 'InvalidPasswordException' })}</p></div>
+    <div class="stack s" data-step="code" hidden>${field(t('ইমেলে আসা কোড', 'Code from your email'), html`<input name="code" inputmode="numeric" autocomplete="one-time-code">`)}<p class="small dim">${t('ইমেল না পেলে স্প্যাম ফোল্ডার দেখুন।', 'If you cannot see the email, look in your spam folder.')}</p><button type="button" class="link" data-resend>${t('আবার কোড পাঠান', 'Send the code again')}</button></div>
+    <p class="error" role="alert" hidden></p><button class="btn full">${t('অ্যাকাউন্ট খুলুন', 'Create account')}</button>${agree()}</form></div>`;
+  },
+  account() {
+    const { me } = app; const title = (id) => say(app.data.shows.find((s) => s.id === id), 'title') || t('নাটক', 'Play');
+    const about = (on) => { const [, k, id] = on.match(/^(show|photo|year)-(.*)$/); return k === 'show' ? [`/show/${id}`, title(id)] : k === 'year' ? [`/archive/${id}`, `${t('উৎসব', 'Festival')} ${num(id)}`] : [`/photo/${id}`, t('গ্যালারির ছবি', 'Gallery photo')]; };
+    const ask = { new: t('অপেক্ষায়, আয়োজকরা ফোন করবেন', 'Waiting for the organisers to call'), called: t('ফোন করা হয়েছে', 'Called'), confirmed: t('নিশ্চিত', 'Confirmed'), cancelled: t('বাতিল', 'Cancelled') }; const note = { new: t('অনুমোদনের অপেক্ষায়', 'Waiting for approval'), approved: t('সবাই দেখতে পাচ্ছেন', 'Everyone can see it'), hidden: t('দেখানো হচ্ছে না', 'Not shown') };
+    return html`<div class="wide stack l"><div class="row between"><div><h1>${t('আমার অ্যাকাউন্ট', 'My account')}</h1><p class="soft">${me.name && html`${me.name}, `}${me.email}</p></div><div class="row">${me.admin && html`<a class="btn sm" href="/admin">${t('অ্যাডমিন পাতা', 'Admin area')}</a>`}<button class="btn line sm" data-out>${t('লগ আউট', 'Log out')}</button></div></div>
+    <section class="stack"><h2>${t('আমার টিকিটের অনুরোধ', 'My ticket requests')}</h2><div>${me.requests.map((q) => html`<div class="item-row"><div class="grow"><a href="/show/${q.show}"><b>${title(q.show)}</b></a><div class="dim">${q.name}, ${num(q.phone)}</div></div><div>${ask[q.status]}${q.seat && html`<br><b class="gold">${t('আসন', 'Seat')} ${q.seat}</b>`}</div></div>`)}${!me.requests.length && html`<p class="soft">${t('এখনও কোনো অনুরোধ নেই।', 'No requests yet.')}</p>`}</div>${app.data.settings.requestsOpen && html`<div><a class="btn" href="/tickets">${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</a></div>`}</section>
+    <section class="stack"><h2>${t('আমার মন্তব্য', 'My comments')}</h2><div>${me.comments.map((c) => html`<div class="item-row"><div class="grow"><a href="${about(c.on)[0]}">${about(c.on)[1]}</a><p class="pre">${c.text}</p><div class="dim small">${note[c.status]}</div></div><button class="btn line sm" data-drop="${c.id}">${t('মুছুন', 'Delete')}</button></div>`)}${!me.comments.length && html`<p class="soft">${t('এখনও কোনো মন্তব্য নেই।', 'No comments yet.')}</p>`}</div></section></div>`;
+  },
   missing: () => html`<div class="narrow stack"><h1>${t('পাতাটি পাওয়া গেল না', 'Page not found')}</h1><a class="btn" href="/">${t('হোমে ফিরুন', 'Go home')}</a></div>`,
 };
+const tabs = (on) => html`<nav class="choose" aria-label="${t('লগইন বা সাইন আপ', 'Log in or sign up')}">${[['login', t('লগইন', 'Log in')], ['signup', t('সাইন আপ', 'Sign up')]].map(([k, l]) => html`<a class="btn line sm" href="/${k}" ${k === on ? raw('aria-current="page"') : ''}>${l}</a>`)}</nav>`;
 const POSTS = { president: ['সভাপতি', 'President'], vicePresident: ['সহ-সভাপতি', 'Vice-president'], secretary: ['সম্পাদক', 'Secretary'], jointSecretary: ['যুগ্ম সম্পাদক', 'Joint secretary'], treasurer: ['কোষাধ্যক্ষ', 'Treasurer'], member: ['সদস্য', 'Member'] };
 export const postName = (posts, id) => (POSTS[id] ? t(...POSTS[id]) : say(posts.find((p) => p.id === id), 'name'));
 
 /* ---- moving around ---- */
 export const render = async ({ keepScroll = false } = {}) => {
   const [, name = '', arg] = location.pathname.split('/').map(decodeURIComponent); document.title = brand();
-  document.documentElement.lang = lang.now; header(); footer();
-  if (name === 'admin') { if (!auth.in) return go('/login', true); page.innerHTML = html`<p>Loading…</p>`; const { openAdmin } = await import('./admin.js'); return openAdmin(page, arg || 'overview'); }
-  const view = { '': 'home', show: 'show', tickets: 'tickets', archive: 'archive', gallery: 'gallery', journey: 'journey', vision: 'vision', team: 'team', support: 'support', contact: 'contact', login: 'login' }[name] ?? 'missing';
+  document.documentElement.lang = lang.now; step = {}; header(); footer();
+  if (name === 'admin') { if (!app.me) { app.back = null; return go('/login', true); } if (!app.me.admin) return go('/account', true); page.innerHTML = html`<p>Loading…</p>`; const { openAdmin } = await import('./admin.js'); return openAdmin(page, arg || 'overview'); }
+  if (name === 'account' && !app.me) return go('/login', true);
+  if (['login', 'signup'].includes(name) && app.me) return go(door()[0], true);
+  if (name === 'account') await reloadMe();
+  if (name === 'account' && !app.me) return go('/login', true);
+  const view = { '': 'home', show: 'show', tickets: 'tickets', archive: 'archive', gallery: 'gallery', journey: 'journey', vision: 'vision', team: 'team', support: 'support', contact: 'contact', login: 'login', signup: 'signup', account: 'account', photo: 'photo' }[name] ?? 'missing';
   page.innerHTML = ['privacy', 'terms'].includes(name) ? views.legal(name) : views[view](arg); if (!keepScroll) scrollTo(0, 0);
+  fillTalk(); return undefined;
 };
 export const go = (path, replace) => { history[replace ? 'replaceState' : 'pushState']({}, '', path); return render(); };
 export const reload = async () => { app.data = await api('GET', '/site'); };
+export const forget = () => { auth.signOut(); app.me = null; };
+export const reloadMe = async () => {
+  if (!auth.in) { app.me = null; return; }
+  try { app.me = await api('GET', '/my/account'); } catch (e) { if (e.status === 401) forget(); }
+};
+let step = {};
 addEventListener('popstate', () => render());
 
 document.addEventListener('click', (e) => {
@@ -159,6 +216,11 @@ document.addEventListener('click', (e) => {
   if ((el = at('[data-video]'))) { const f = document.createElement('div'); f.className = 'video'; f.innerHTML = html`<iframe src="https://www.youtube-nocookie.com/embed/${el.dataset.video}?autoplay=1" title="${el.getAttribute('aria-label')}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`; el.replaceWith(f); return; }
   if ((el = at('[data-showform]'))) { el.hidden = true; el.nextElementSibling.hidden = false; $('[name=name]', el.nextElementSibling).focus(); return; }
   if ((el = at('[data-kind]'))) { const f = el.closest('form'); f.querySelectorAll('[data-kind]').forEach((b) => b.setAttribute('aria-pressed', String(b === el))); f.kind.value = el.dataset.kind; return; }
+  if ((el = at('[data-like]'))) { like(el); return; }
+  if (at('[data-out]')) { forget(); go('/', true); return; }
+  if ((el = at('[data-drop]'))) { if (confirm(t('মন্তব্যটি মুছে দেবেন?', 'Delete this comment?'))) { el.disabled = true; api('DELETE', `/my/comments/${el.dataset.drop}`).then(() => render({ keepScroll: true })).catch((err) => { el.disabled = false; toast(formError(err.message)); }); } return; }
+  if (at('[data-resend]')) { const f = at('form'); auth.resend(step.email).then(() => toast(codeSent())).catch((err) => fail(f, loginError(err))); return; }
+  if (at('[data-back]')) app.back = location.pathname;
   if (at('[data-forgot]')) return forgot(at('form'));
   el = at('a[href^="/"]'); if (el && !el.target && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) { e.preventDefault(); go(el.getAttribute('href')).then(() => page.focus({ preventScroll: true })); }
 });
@@ -173,36 +235,46 @@ document.addEventListener('submit', async (e) => {
   const v = Object.fromEntries(new FormData(form));
   try {
     if (kind === 'login') await login(form, v);
+    else if (kind === 'signup') await signUp(form, v);
+    else if (kind === 'comment') { const c = await api('POST', '/my/comments', { on: form.dataset.on, text: v.text }); form.reset(); toast(c.status === 'approved' ? t('মন্তব্য দেখানো হচ্ছে।', 'Your comment is live.') : t('ধন্যবাদ! অনুমোদনের পরে মন্তব্যটি দেখা যাবে।', 'Thank you! Your comment will appear once it is approved.')); await fillTalk(); }
     else {
       await api('POST', kind === 'request' ? '/requests' : '/offers', v);
       const done = document.createElement('div'); done.className = 'notice'; done.tabIndex = -1;
       done.innerHTML = html`<h2 class="gold">${t('ধন্যবাদ! আপনার কথা পেয়েছি।', 'Thank you! We have your details.')}</h2><p>${kind === 'request' ? t('আয়োজকরা ফোন করে টিকিট ও আসন নম্বর জানাবেন।', 'The organisers will phone you about your ticket and seat number.') : t('আয়োজকরা আপনাকে ফোন করবেন।', 'The organisers will call you.')}</p>`;
       form.replaceWith(done); done.focus();
     }
-  } catch (err) { fail(form, kind === 'login' ? loginError(err) : formError(err.message)); } finally { button.disabled = false; }
+  } catch (err) { fail(form, ['login', 'signup'].includes(kind) ? loginError(err) : formError(err.message)); } finally { button.disabled = false; }
 });
 
 /* ---- login steps ---- */
-let step = {};
 const showStep = (form, ...on) => form.querySelectorAll('[data-step]').forEach((d) => { d.hidden = !on.includes(d.dataset.step); });
-const enter = async () => { step = {}; const me = await api('GET', '/admin/me').catch(() => null); if (!me) { auth.signOut(); throw new Error('NotAuthorizedException'); } await reload(); await go('/admin'); };
+const codeSent = () => t('ইমেলে কোড পাঠানো হয়েছে।', 'We have emailed you a code.');
+const enter = async () => { await reloadMe(); if (!app.me) { forget(); throw new Error('Error'); } await reload(); const to = app.back ?? door()[0]; app.back = null; await go(to); };
+const askCode = (form, email, password) => { step = { confirm: true, email, password }; showStep(form, 'code'); form.querySelectorAll('[data-step=who] input').forEach((i) => { i.required = false; }); $('button.full', form).textContent = t('কোড যাচাই করুন', 'Check the code'); form.code.focus(); toast(codeSent()); };
+const signUp = async (form, v) => {
+  if (step.confirm) { const { email, password } = step; await auth.confirm(email, v.code.trim()); await auth.signIn(email, password); return enter(); }
+  const email = v.email.trim().toLowerCase(); await auth.signUp(v.name.trim(), email, v.password); return askCode(form, email, v.password);
+};
 const login = async (form, v) => {
   const email = v.email.trim().toLowerCase();
   if (step.code) { await auth.resetWithCode(email, v.code.trim(), v.fresh); await auth.signIn(email, v.fresh); return enter(); }
   if (step.newPassword) { await step.newPassword(v.fresh); return enter(); }
-  const r = await auth.signIn(email, v.password);
+  let r; try { r = await auth.signIn(email, v.password); } catch (e) {
+    if (e.message !== 'UserNotConfirmedException') throw e; // signed up but never typed the code
+    await auth.resend(email); await go('/signup'); return askCode($('[data-form=signup]'), email, v.password);
+  }
   if (r.newPassword) { step = r; showStep(form, 'new'); toast(t('এবার নিজের পাসওয়ার্ড ঠিক করুন।', 'Now choose your own password.')); return undefined; }
   return enter();
 };
 const forgot = async (form) => {
   const email = form.email.value.trim().toLowerCase(); if (!form.email.reportValidity()) return;
-  try { await auth.sendCode(email); step = { code: true }; showStep(form, 'code', 'new'); toast(t('ইমেলে কোড পাঠানো হয়েছে।', 'We have emailed you a code.')); } catch (err) { fail(form, loginError(err)); }
+  try { await auth.sendCode(email); step = { code: true }; showStep(form, 'code', 'new'); toast(codeSent()); } catch (err) { fail(form, loginError(err)); }
 };
 
 /* ---- start ---- */
 try {
   app.config = await api('GET', '/config'); setConfig(app.config); $('#ribbon').hidden = app.config.environment !== 'test';
-  await reload();
+  await Promise.all([reload(), reloadMe()]);
   await render();
   if (app.config.environment === 'live' && !mem.get('seen')) { mem.set('seen', 1); api('POST', '/visit', {}).catch(() => {}); }
 } catch { header(); page.innerHTML = html`<div class="narrow stack"><h1>${t('ওয়েবসাইট খোলা গেল না', 'The website did not open')}</h1><p>${t('ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'Check your connection and try again.')}</p><a class="btn" href="${location.pathname}" target="_self">${t('আবার চেষ্টা', 'Try again')}</a></div>`; }

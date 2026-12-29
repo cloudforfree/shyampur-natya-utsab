@@ -4,7 +4,7 @@ export const memoryStore = () => {
   return {
     async get(pk, sk) { return structuredClone(m.get(k(pk, sk))) ?? null; },
     async put(item, { onlyNew = false } = {}) { const key = k(item.pk, item.sk); if (onlyNew && m.has(key)) return false; m.set(key, structuredClone(item)); return true; },
-    async del(pk, sk) { m.delete(k(pk, sk)); },
+    async del(pk, sk) { return m.delete(k(pk, sk)); }, // true if it was there
     async list(pk) { return [...m.values()].filter((i) => i.pk === pk).sort((a, b) => (a.sk < b.sk ? -1 : 1)).map((i) => structuredClone(i)); },
     async add(pk, sk, field, by, ttl) { const key = k(pk, sk); const i = m.get(key) ?? { pk, sk }; i[field] = (i[field] ?? 0) + by; if (ttl) i.ttl = ttl; m.set(key, i); return i[field]; },
   };
@@ -20,7 +20,7 @@ export const dynamoStore = async (TableName) => {
       try { await db.send(new PutCommand({ TableName, Item, ...(onlyNew && { ConditionExpression: 'attribute_not_exists(pk)' }) })); return true; }
       catch (e) { if (e.name === 'ConditionalCheckFailedException') return false; throw e; }
     },
-    async del(pk, sk) { await db.send(new DeleteCommand({ TableName, Key: { pk, sk } })); },
+    async del(pk, sk) { return !!(await db.send(new DeleteCommand({ TableName, Key: { pk, sk }, ReturnValues: 'ALL_OLD' }))).Attributes; },
     async list(pk) {
       const out = []; let ExclusiveStartKey;
       do {

@@ -31,6 +31,11 @@ export const oneOf = (v, list, name) => { if (!list.includes(v)) throw new Bad(`
 export const year = (v) => { if (!/^20\d\d$/.test(String(v))) throw new Bad('Year is not valid'); return String(v); };
 export const id = (v) => { if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(String(v))) throw new Bad('Not found', 404); return String(v); };
 
+/** What people can like and comment on: a play, a gallery photo or a festival year. */
+export const target = (v) => {
+  const m = String(v ?? '').match(/^(show|photo|year)-([a-z0-9][a-z0-9-]{0,79})$/); if (!m) throw new Bad('Not found', 404);
+  return { key: m[0], pk: m[1].toUpperCase(), sk: m[2] };
+};
 /** Indian mobile number; accepts Bangla digits, spaces and +91. */
 export const phone = (v) => {
   const s = String(v ?? '').replace(/[০-৯]/g, (d) => '০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[\s()-]/g, '').replace(/^(\+?91|0)(?=\d{10}$)/, '');

@@ -1,4 +1,5 @@
-# Admin accounts. Nobody can sign themselves up: the super admin invites people.
+# One login for everyone. Anybody can sign up as a visitor. Only the super admin can make someone an admin:
+# that is a group, which people cannot add themselves to.
 resource "aws_cognito_user_pool" "main" {
   name                     = "${local.name}-users"
   username_attributes      = ["email"]
@@ -13,6 +14,9 @@ resource "aws_cognito_user_pool" "main" {
     require_symbols                  = false
     temporary_password_validity_days = 7
   }
+  user_attribute_update_settings {
+    attributes_require_verification_before_update = ["email"]
+  }
   account_recovery_setting {
     recovery_mechanism {
       name     = "verified_email"
@@ -20,7 +24,7 @@ resource "aws_cognito_user_pool" "main" {
     }
   }
   admin_create_user_config {
-    allow_admin_create_user_only = true
+    allow_admin_create_user_only = false
     invite_message_template {
       email_subject = "Shyampur Natya Utsab: your admin login"
       email_message = "You can now sign in as an admin of the Shyampur Natya Utsab ${var.environment} website.<br><br>Email: {username}<br>First password: {####}<br><br>You will choose your own password when you sign in. This one works for 7 days."

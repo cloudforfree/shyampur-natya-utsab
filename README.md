@@ -73,6 +73,8 @@ Merging builds the test site. The Actions run shows the CloudFront link, and the
 
 `feature branch` → pull request to `test` → try it on the test link → pull request from `test` to `master` → live.
 
+There is one login for everyone. Visitors can sign up to like, comment and follow their ticket requests; admins are visitors whom the super admin has invited, and see the admin area. Every comment waits for an admin's approval. Sign-up and forgotten-password codes go out through Cognito's own email, which stops at 50 a day for the whole AWS account; Amazon SES is needed for more.
+
 The test website opens for anyone who has its link; only the admin pages need a login. It carries a red TEST SITE bar and asks search engines not to list it. The live admin page can switch it off and on (this takes a few minutes).
 
 ## Switching on the domain
