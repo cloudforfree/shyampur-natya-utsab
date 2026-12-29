@@ -19,7 +19,7 @@ export const num = (v) => (lang.now === 'bn' ? String(v).replace(/\d/g, (d) => '
 const MONTHS = { bn: ['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'], en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] };
 const DAYS = { bn: ['রবিবার', 'সোমবার', 'মঙ্গলবার', 'বুধবার', 'বৃহস্পতিবার', 'শুক্রবার', 'শনিবার'], en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] };
 // Show times are always the time in Shyampur, wherever the visitor is.
-export const day = (iso) => { const [y, m, d] = iso.slice(0, 10).split('-').map(Number); return `${num(d)} ${MONTHS[lang.now][m - 1]}, ${DAYS[lang.now][new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}`; };
+export const day = (iso) => { const [y, m, d] = iso.slice(0, 10).split('-').map(Number); return `${num(d)} ${MONTHS[lang.now][m - 1]} ${num(y)}, ${DAYS[lang.now][new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}`; };
 /** "9 – 12 January 2027", from the first and last show. */
 export const dates = (from, to) => {
   const [a, b] = [from, to].map((iso) => iso.slice(0, 10).split('-').map(Number)); const m = (x) => MONTHS[lang.now][x[1] - 1];

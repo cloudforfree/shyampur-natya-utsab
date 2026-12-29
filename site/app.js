@@ -52,7 +52,9 @@ const footer = () => {
 
 /* ---- pieces ---- */
 const poster = (s) => (s.poster ? html`<img src="${s.poster}" alt="${t(`${say(s, 'title')} নাটকের পোস্টার`, `${say(s, 'title')} poster`)}" loading="lazy">` : html`<div class="noimg"></div>`);
-const card = (s) => html`<a class="show" href="/show/${s.id}">${poster(s)}<span class="t"><b>${say(s, 'title')}</b><span class="dim">${say(s, 'group')}</span><span class="gold">${time(s.startsAt)}</span></span></a>`;
+const canAsk = (s) => app.data.settings.requestsOpen && !started(s);
+const askButton = (s, cls) => canAsk(s) && html`<button class="btn ${cls}" data-askfor="${s.id}" aria-label="${t('টিকিট নিতে আগ্রহী', 'Request tickets')}: ${say(s, 'title')}">${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</button>`;
+const card = (s) => html`<div class="show"><a href="/show/${s.id}">${poster(s)}<span class="t"><b>${say(s, 'title')}</b><span class="dim">${say(s, 'group')}</span><span class="gold">${time(s.startsAt)}</span></span></a>${askButton(s, 'sm')}</div>`;
 const video = (id, title, cover) => html`<button class="video" data-video="${id}" aria-label="${t('ভিডিও চালান', 'Play video')}: ${title}"><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy" data-cover="${cover ?? ''}">${play}</button>`;
 const byDay = (shows) => Object.entries(Object.groupBy ? Object.groupBy(shows, (s) => s.startsAt.slice(0, 10)) : shows.reduce((o, s) => ({ ...o, [s.startsAt.slice(0, 10)]: [...(o[s.startsAt.slice(0, 10)] ?? []), s] }), {}));
 const paras = (s) => s && html`<p class="soft pre">${s}</p>`;
@@ -63,10 +65,17 @@ const venueOf = (s) => say(s, 'venue') || say(app.data.pages.home, 'venue');
 const current = () => app.data.years.find((y) => app.data.shows.some((s) => s.year === y.year))?.year ?? app.data.years[0]?.year;
 const field = (label, input) => html`<label class="field"><span>${label}</span>${input}</label>`;
 const trap = html`<label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>`;
-const contactFields = () => html`${field(t('নাম', 'Name'), html`<input name="name" required maxlength="80" autocomplete="name" value="${app.me?.name ?? ''}">`)}${field(t('ফোন নম্বর', 'Phone number'), html`<input name="phone" required type="tel" inputmode="tel" autocomplete="tel" maxlength="20" value="${app.me?.requests[0]?.phone ?? ''}" placeholder="${t('১০ সংখ্যার মোবাইল নম্বর', '10-digit mobile number')}">`)}`;
+const contactFields = () => html`${field(t('নাম', 'Name'), html`<input name="name" required maxlength="80" autocomplete="name" placeholder="${t('আপনার নাম', 'Your name')}" value="${app.me?.name ?? ''}">`)}${field(t('ফোন নম্বর', 'Phone number'), html`<input name="phone" required type="tel" inputmode="tel" autocomplete="tel" maxlength="20" value="${app.me?.requests[0]?.phone ?? ''}" placeholder="${t('১০ সংখ্যার মোবাইল নম্বর', '10-digit mobile number')}">`)}`;
 const agree = () => html`<p class="small dim">${t('জমা দিলে আপনি আমাদের ', 'By sending this you agree to our ')}<a href="/terms">${t('শর্তাবলী', 'terms')}</a>${t(' মেনে নিচ্ছেন। ', '. ')}<a href="/privacy">${t('গোপনীয়তা নীতি', 'Privacy policy')}</a></p>`;
 const requestForm = (select) => html`<form class="card stack" data-form="request" novalidate><h2>${t('আপনার তথ্য দিন', 'Your details')}</h2>${select}${contactFields()}${field(t('ঠিকানা / এলাকা', 'Address / area'), html`<input name="area" maxlength="120" placeholder="${t('যেমন: বানেশ্বরপুর, শ্যামপুর', 'e.g. Baneswarpur, Shyampur')}">`)}${trap}<p class="error" role="alert" hidden></p><button class="btn full">${t('জমা দিন', 'Send')}</button><p class="small dim">${t('আপনার নম্বর শুধু টিকিটের যোগাযোগের জন্য ব্যবহার হবে।', 'Your number is used only to contact you about tickets.')}</p>${agree()}</form>`;
 const formError = (m) => ({ phone: t('ঠিক ১০ সংখ্যার মোবাইল নম্বর দিন।', 'Please enter a 10-digit Indian mobile number.'), 'name is required': t('আপনার নাম লিখুন।', 'Please enter your name.'), started: t('এই নাটকের টিকিট নেওয়ার সময় শেষ। নাটক শুরু হয়ে গেছে।', 'Tickets for this play have closed. The show has started.'), closed: t('টিকিটের অনুরোধ এখন বন্ধ আছে।', 'Ticket requests are closed for now.'), 'comment is required': t('মন্তব্য লিখুন।', 'Please write a comment.'), 'comments-closed': t('মন্তব্য এখন বন্ধ আছে।', 'Comments are closed for now.'), login: t('আবার লগইন করুন।', 'Please log in again.'), 'slow-down': t('অনেকগুলি অনুরোধ এসেছে। একটু পরে আবার করুন।', 'Too many requests. Please try again in a few minutes.') })[m] ?? t('পাঠানো গেল না। ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'That did not send. Check your connection and try again.');
+
+// The ticket form for one drama, opened from the button under it.
+const openAsk = (id) => {
+  const s = app.data.shows.find((x) => x.id === id); const d = document.createElement('dialog'); d.setAttribute('aria-label', `${t('টিকিট নিতে আগ্রহী', 'Request tickets')}: ${say(s, 'title')}`);
+  d.innerHTML = html`<div class="stack"><div class="row between" style="flex-wrap:nowrap;align-items:flex-start"><div><h2 class="gold">${say(s, 'title')}</h2><p class="soft">${day(s.startsAt)}, ${time(s.startsAt)}</p></div><button type="button" class="btn line sm" data-close>${t('বন্ধ', 'Close')}</button></div>${requestForm(html`<input type="hidden" name="show" value="${s.id}">`)}</div>`;
+  d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal(); $('[name=name]', d).focus();
+};
 
 /* ---- likes and comments: under a play, a gallery photo and a festival year ---- */
 const likeButton = (key) => { const on = !!app.me?.likes.includes(key); return html`<button class="btn line sm like" data-like="${key}" aria-pressed="${String(on)}">${heart}<span>${t('লাইক', 'Like')}</span><b>${num(app.data.likes[key]?.likes ?? 0)}</b></button>`; };
@@ -124,7 +133,7 @@ const views = {
   archive(y) {
     const year = pickYear(y, current()); if (!year) return soon(); const list = app.data.shows.filter((s) => s.year === year.year);
     return html`<div class="wide stack"><div class="stack s"><h1>${t('নাট্যপঞ্জি', 'Festival archive')}</h1><p class="soft">${t('প্রতি বছরের উৎসবে কী কী নাটক হয়েছে, এক জায়গায়।', 'Every play from every festival year, in one place.')}</p></div>${yearPicker('/archive', year.year)}<h2>${t('উৎসব', 'Festival')} ${num(year.year)}</h2>
-    <div class="list">${list.length ? list.map((s) => html`<a class="line-item" href="/show/${s.id}">${s.poster && html`<img src="${s.poster}" alt="" loading="lazy">`}<span><b>${say(s, 'title')}</b><br><span class="dim">${say(s, 'group')}</span><br><span class="gold">${day(s.startsAt)}</span></span></a>`) : soon()}</div>${talk(`year-${year.year}`)}</div>`;
+    <div class="list">${list.length ? list.map((s) => html`<div class="line-item split"><a href="/show/${s.id}">${s.poster && html`<img src="${s.poster}" alt="" loading="lazy">`}<span><b>${say(s, 'title')}</b><br><span class="dim">${say(s, 'group')}</span><br><span class="gold">${day(s.startsAt)}, ${time(s.startsAt)}</span></span></a>${askButton(s, 'sm')}</div>`) : soon()}</div>${talk(`year-${year.year}`)}</div>`;
   },
   photo(id) {
     const p = app.data.photos.find((x) => x.id === id); if (!p) return views.missing();
@@ -191,7 +200,7 @@ export const postName = (posts, id) => (POSTS[id] ? t(...POSTS[id]) : say(posts.
 /* ---- moving around ---- */
 export const render = async ({ keepScroll = false } = {}) => {
   const [, name = '', arg] = location.pathname.split('/').map(decodeURIComponent); document.title = brand();
-  document.documentElement.lang = lang.now; step = {}; header(); footer();
+  $('dialog')?.close(); document.documentElement.lang = lang.now; step = {}; header(); footer();
   if (name === 'admin') { if (!app.me) { app.back = null; return go('/login', true); } if (!app.me.admin) return go('/account', true); page.innerHTML = html`<p>Loading…</p>`; const admin = await import('./admin.js').catch(() => null); return !admin ? sorry() : admin.openAdmin(page, arg || 'overview'); }
   if (name === 'account' && !app.me) return go('/login', true);
   if (['login', 'signup'].includes(name) && app.me) return go(door()[0], true);
@@ -217,7 +226,9 @@ document.addEventListener('click', (e) => {
   if (!at('nav.menu') || at('nav.menu a')) closeMenus();
   if (at('[data-lang]')) { lang.set(lang.now === 'bn' ? 'en' : 'bn'); render({ keepScroll: true }); return; }
   if ((el = at('[data-video]'))) { const f = document.createElement('div'); f.className = 'video'; f.innerHTML = html`<iframe src="https://www.youtube-nocookie.com/embed/${el.dataset.video}?autoplay=1" title="${el.getAttribute('aria-label')}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`; el.replaceWith(f); return; }
-  if ((el = at('[data-showform]'))) { el.hidden = true; el.nextElementSibling.hidden = false; $('[name=name]', el.nextElementSibling).focus(); return; }
+  if ((el = at('[data-askfor]'))) { openAsk(el.dataset.askfor); return; }
+  if ((el = at('dialog')) && (at('[data-close]') || e.target === el || at('a'))) el.close();
+  if ((el = at('[data-showform]'))) { el.hidden = true; el.nextElementSibling.hidden = false; el.nextElementSibling.scrollIntoView({ block: 'nearest' }); $('[name=name]', el.nextElementSibling).focus(); return; }
   if ((el = at('[data-kind]'))) { const f = el.closest('form'); f.querySelectorAll('[data-kind]').forEach((b) => b.setAttribute('aria-pressed', String(b === el))); f.kind.value = el.dataset.kind; return; }
   if ((el = at('[data-like]'))) { like(el); return; }
   if (at('[data-out]')) { forget(); go('/', true); return; }

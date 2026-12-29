@@ -19,6 +19,14 @@ try:
     g.click('[data-lang]'); ok('English',g.inner_text('h1')=='Festival archive' and bar(g)[:3]==['Home','Archive','Tickets']); g.reload(); g.wait_for_selector('h1'); ok('language remembered',g.inner_text('h1')=='Festival archive')
     g.goto(L+'/show/binodini-opera'); g.wait_for_selector('h1'); ok('Shyampur time shown abroad','5:30 pm' in g.inner_text('.facts')); g.click('[data-showform]'); g.fill('[name=name]','<b>Rita</b>'); g.fill('[name=phone]','12'); g.click('form .btn'); g.wait_for_selector('.error:not([hidden])'); ok('bad phone explained','10-digit' in g.inner_text('.error'))
     g.fill('[name=phone]','98765 43210'); g.screenshot(path=out+'/show-phone.png',full_page=True); g.click('form .btn'); g.wait_for_selector('.notice'); ok('request sent','Thank you' in g.inner_text('.notice'))
+    ok('drama date has its year','11 January 2027, Monday' in g.inner_text('.facts'))
+    for x,n in (('',7),('archive/2027',7)):
+        g.goto(f'{L}/{x}'); g.wait_for_selector('[data-askfor]'); ok(f'/{x} has a ticket button under every drama',g.locator('[data-askfor]').count()==n)
+        for i in range(n):
+            b0=g.locator('[data-askfor]').nth(i); k=b0.get_attribute('data-askfor'); b0.click(); g.wait_for_selector('dialog [name=phone]'); g.locator('dialog [name=show]').input_value()==k or ok(f'form is for {k}',False)
+            if i==3 and not x: g.screenshot(path=out+'/ask-phone.png')
+            g.click('dialog [data-close]'); g.wait_for_selector('dialog',state='detached')
+    g.goto(L); g.wait_for_selector('.show'); g.screenshot(path=out+'/cards-phone.png',full_page=True); g.click('[data-askfor=aranyak]'); g.fill('dialog [name=name]','Amal'); g.fill('dialog [name=phone]','9876543212'); g.click('dialog form .btn'); g.wait_for_selector('dialog .notice'); ok('request sent from the home page',True); g.keyboard.press('Escape'); g.wait_for_selector('dialog',state='detached')
     g.goto(L+'/support'); g.click('[data-kind=sponsor]'); g.fill('[name=name]','S'); g.fill('[name=phone]','9876543211'); g.fill('[name=message]','hello'); g.click('form .btn.full'); g.wait_for_selector('.notice'); ok('offer sent',True)
     for x in ['','archive','tickets','gallery','journey','vision','team','support','contact','login','signup','privacy','terms','nope','show/inochi']:
         for w in (320,390,820,1280):
@@ -33,7 +41,7 @@ try:
         g.set_viewport_size({'width':w,'height':800}); g.goto(L); g.wait_for_selector('nav.menu .pill'); g.wait_for_timeout(120); seen[w]=len([x for x in bar(g) if x]); n=g.locator('nav.menu').bounding_box(); last=g.locator('nav.menu > .item').last.bounding_box(); ok(f'menu at {w}: {seen[w]} shown, inside the bar',last['x']+last['width']<=n['x']+n['width']+1)
     ok('wider shows more',list(seen.values())==sorted(seen.values()) and seen[1280]>seen[600]); g.set_viewport_size({'width':620,'height':800}); g.wait_for_timeout(200); ok('menu adapts when resized',len([x for x in bar(g) if x])<=seen[700])
     d=ctx(1280,900); d.goto(L); d.wait_for_selector('.show'); d.screenshot(path=out+'/home-computer.png',full_page=True); d.set_viewport_size({'width':700,'height':900}); d.wait_for_timeout(200); d.click('[data-open=more]'); d.screenshot(path=out+'/menu-tablet.png')
-    late=ctx(390,when='2027-01-11T17:31:00+05:30'); late.goto(L+'/show/binodini-opera'); late.wait_for_selector('.notice'); ok('button gone after start time',late.locator('[data-showform]').count()==0)
+    late=ctx(390,when='2027-01-11T17:31:00+05:30'); late.goto(L+'/show/binodini-opera'); late.wait_for_selector('.notice'); ok('button gone after start time',late.locator('[data-showform]').count()==0); late.goto(L); late.wait_for_selector('.show'); ok('only dramas still to come have the button',late.locator('[data-askfor]').count()==2)
     # admin
     a=ctx(1280,900); a.on('dialog',lambda x:x.accept()); a.goto(L+'/admin'); a.wait_for_selector('[data-form=login]'); a.fill('[name=email]','admin@example.com'); a.fill('[name=password]','short'); a.click('form .btn.full'); a.wait_for_selector('.error:not([hidden])'); ok('wrong password refused',True)
     a.fill('[name=password]','longenough1'); a.click('form .btn.full'); a.wait_for_selector('.switches'); a.screenshot(path=out+'/admin-overview.png',full_page=True); done=lambda t:(a.wait_for_function('t=>document.querySelector("#toast").textContent.includes(t)',arg=t),a.evaluate('document.querySelector("#toast").textContent=""'))
