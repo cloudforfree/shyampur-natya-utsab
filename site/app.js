@@ -67,7 +67,6 @@ const footer = () => {
   $('#foot').innerHTML = html`${app.data && html`<nav class="tabs" aria-label="${t('আরও তথ্য', 'More information')}"><div>${[['/journey', t('আমাদের কথা', 'About us')], ['/contact', t('যোগাযোগ', 'Contact us')], ['/support', t('সহায়তা', 'Support')]].map(([to, l]) => html`<a href="${to}" ${isHere(to) ? raw('aria-current="page"') : ''}>${l}</a>`)}</div></nav>
   <div class="power">${say(h, 'sponsor') && html`<div class="who">${h.sponsorLogo && html`<img src="${h.sponsorLogo}" alt="">`}<div><div class="small dim">Powered by</div><div>${say(h, 'sponsor')}</div></div></div><div class="small dim">${say(h, 'sponsorAddress')}</div>`}
   ${social()}
-  <div class="small dim">${t('এখন পর্যন্ত ওয়েবসাইট দেখেছেন: ', 'Visitors so far: ')}<b class="gold">${num(app.data.visitors)}</b>${t(' জন', '')}</div>
   <div class="row small"><a href="/privacy">${t('গোপনীয়তা নীতি', 'Privacy policy')}</a><a href="/terms">${t('শর্তাবলী', 'Terms and conditions')}</a></div><a class="small" href="${door()[0]}">${door()[1]}</a></div>`}`;
 };
 
