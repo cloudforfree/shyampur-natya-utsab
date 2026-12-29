@@ -143,7 +143,6 @@ export const postName = (posts, id) => (POSTS[id] ? t(...POSTS[id]) : say(posts.
 export const render = async ({ keepScroll = false } = {}) => {
   const [, name = '', arg] = location.pathname.split('/').map(decodeURIComponent); document.title = brand();
   document.documentElement.lang = lang.now; header(); footer();
-  if (!app.data) { page.innerHTML = views.login(); return; } // test site, not signed in yet
   if (name === 'admin') { if (!auth.in) return go('/login', true); page.innerHTML = html`<p>Loading…</p>`; const { openAdmin } = await import('./admin.js'); return openAdmin(page, arg || 'overview'); }
   const view = { '': 'home', show: 'show', tickets: 'tickets', archive: 'archive', gallery: 'gallery', journey: 'journey', vision: 'vision', team: 'team', support: 'support', contact: 'contact', login: 'login' }[name] ?? 'missing';
   page.innerHTML = ['privacy', 'terms'].includes(name) ? views.legal(name) : views[view](arg); if (!keepScroll) scrollTo(0, 0);
@@ -203,7 +202,7 @@ const forgot = async (form) => {
 /* ---- start ---- */
 try {
   app.config = await api('GET', '/config'); setConfig(app.config); $('#ribbon').hidden = app.config.environment !== 'test';
-  try { await reload(); } catch (e) { if (e.status !== 401) throw e; auth.signOut(); }
+  await reload();
   await render();
-  if (app.data && app.config.environment === 'live' && !mem.get('seen')) { mem.set('seen', 1); api('POST', '/visit', {}).catch(() => {}); }
+  if (app.config.environment === 'live' && !mem.get('seen')) { mem.set('seen', 1); api('POST', '/visit', {}).catch(() => {}); }
 } catch { header(); page.innerHTML = html`<div class="narrow stack"><h1>${t('ওয়েবসাইট খোলা গেল না', 'The website did not open')}</h1><p>${t('ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'Check your connection and try again.')}</p><a class="btn" href="${location.pathname}" target="_self">${t('আবার চেষ্টা', 'Try again')}</a></div>`; }
