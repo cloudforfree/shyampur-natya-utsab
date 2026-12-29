@@ -30,6 +30,9 @@ export const createApp = ({ store, auth, media, people, testSite, config, now = 
       for (const [k, mark] of Object.entries(marks)) if (p && createHash('sha256').update(p[k] ?? '').digest('hex').startsWith(mark)) { p[k] = seed.pages[name][k]; changed = true; }
       if (changed) await store.put(p);
     }
+    // "Fourth year" used to be typed on the Home page; it now belongs to its festival year.
+    const [home, y27] = [await store.get('PAGE', 'home'), await store.get('YEAR', '2027')];
+    if (y27 && y27.editionBn === undefined && home?.editionBn) await store.put({ ...y27, editionBn: home.editionBn, editionEn: home.editionEn ?? '' });
     seeded = true;
   };
   const settings = async () => strip(await store.get('SETTINGS', 'main'));
@@ -63,6 +66,12 @@ export const createApp = ({ store, auth, media, people, testSite, config, now = 
       photos: photos.map(strip).sort((a, b) => a.order - b.order),
       likes: Object.fromEntries(likes.map((l) => [l.sk, { likes: l.likes ?? 0, comments: l.comments ?? 0 }])),
     };
+  };
+
+  // A drama with a 2028 date starts the 2028 festival by itself.
+  const readShow = async (body) => {
+    const s = r.show(body, [...r.PRICE_TYPES, ...((await settings()).categories ?? []).map((c) => c.id)]);
+    await store.put({ pk: 'YEAR', sk: s.year, year: s.year, editionBn: '', editionEn: '', aboutBn: '', aboutEn: '', published: true }, { onlyNew: true }); return s;
   };
 
   const routes = {
@@ -138,24 +147,34 @@ export const createApp = ({ store, auth, media, people, testSite, config, now = 
       if (s.posts.length >= 60) throw new Bad('Too many posts');
       s.posts.push({ id: `post-${randomUUID().slice(0, 8)}`, ...post }); await store.put({ pk: 'SETTINGS', sk: 'main', ...s }); return s;
     },
+    'POST /admin/categories': async ({ body }) => {
+      const s = await settings(); const c = { nameBn: r.text(body.nameBn, 60, 'Category (Bangla)', true), nameEn: r.text(body.nameEn, 60, 'Category (English)', true) }; s.categories ??= [];
+      const same = s.categories.find((x) => x.nameBn === c.nameBn && x.nameEn === c.nameEn); if (same) return same;
+      if (s.categories.length >= 60) throw new Bad('Too many categories');
+      const made = { id: `cat-${randomUUID().slice(0, 8)}`, ...c }; s.categories.push(made); await store.put({ pk: 'SETTINGS', sk: 'main', ...s }); return made;
+    },
+    'DELETE /admin/categories/:id': async ({ id }) => {
+      if ((await store.list('SHOW')).some((x) => x.prices?.some((p) => p.type === id))) throw new Bad('A drama still uses this category. Change its prices first.', 409);
+      const s = await settings(); s.categories = (s.categories ?? []).filter((c) => c.id !== id); await store.put({ pk: 'SETTINGS', sk: 'main', ...s }); return { ok: true };
+    },
     'PUT /admin/test-site': async ({ body }) => {
       if (!testSite) throw new Bad('Not found', 404);
       await testSite.set(body.on === true); return { ok: true };
     },
     'PUT /admin/pages/:id': async ({ id, body }) => { const p = r.page(id, body); await store.put({ pk: 'PAGE', sk: id, ...p }); return p; },
     'PUT /admin/years/:id': async ({ id, body }) => {
-      const y = { year: r.year(id), aboutBn: r.text(body.aboutBn, 2000, 'About (Bangla)'), aboutEn: r.text(body.aboutEn, 2000, 'About (English)'), published: body.published !== false };
+      const y = { year: r.year(id), editionBn: r.text(body.editionBn, 80, 'Which year (Bangla)'), editionEn: r.text(body.editionEn, 80, 'Which year (English)'), aboutBn: r.text(body.aboutBn, 2000, 'About (Bangla)'), aboutEn: r.text(body.aboutEn, 2000, 'About (English)'), published: body.published !== false };
       await store.put({ pk: 'YEAR', sk: y.year, ...y }); return y;
     },
     'POST /admin/shows': async ({ body }) => {
-      const s = r.show(body); if (!(await store.get('YEAR', s.year))) throw new Bad('Create that year first');
+      const s = await readShow(body);
       let id = slug(s.titleEn) || 'show'; 
       if (!(await store.put({ pk: 'SHOW', sk: id, id, ...s }, { onlyNew: true }))) { id = `${id}-${randomUUID().slice(0, 6)}`; await store.put({ pk: 'SHOW', sk: id, id, ...s }); }
       return { id, ...s };
     },
     'PUT /admin/shows/:id': async ({ id, body }) => {
       if (!(await store.get('SHOW', r.id(id)))) throw new Bad('Not found', 404);
-      const s = { id, ...r.show(body) }; await store.put({ pk: 'SHOW', sk: id, ...s }); return s;
+      const s = { id, ...(await readShow(body)) }; await store.put({ pk: 'SHOW', sk: id, ...s }); return s;
     },
     'DELETE /admin/shows/:id': async ({ id }) => { await store.del('SHOW', r.id(id)); return { ok: true }; },
 

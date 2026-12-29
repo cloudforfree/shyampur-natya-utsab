@@ -12,10 +12,9 @@ const show = (id, titleBn, titleEn, groupBn, groupEn, startsAt, extra = {}) => (
 export const seed = {
   settings: { requestsOpen: true, bookingOpen: false, visitorBase: 463,
     posts: ['president', 'vicePresident', 'secretary', 'jointSecretary', 'treasurer', 'member'].map((id) => ({ id })) },
-  years: ['2027', '2026', '2025', '2024'].map((year) => ({ year, aboutBn: '', aboutEn: '', published: true })),
+  years: ['2027', '2026', '2025', '2024'].map((year) => ({ year, aboutBn: '', aboutEn: '', published: true, ...(year === '2027' && { editionBn: 'চতুর্থ বর্ষ', editionEn: 'Fourth year' }) })),
   pages: {
-    home: { editionBn: 'চতুর্থ বর্ষ', editionEn: 'Fourth year', datesBn: '৯ – ১২ জানুয়ারি ২০২৭', datesEn: '9 – 12 January 2027',
-      venueBn: 'শীতলা টকিজ, শ্যামপুর, হাওড়া', venueEn: 'Shitala Talkies, Shyampur, Howrah',
+    home: { venueBn: 'শীতলা টকিজ, শ্যামপুর, হাওড়া', venueEn: 'Shitala Talkies, Shyampur, Howrah',
       sponsorBn: 'সেবাব্রত হাসপাতাল ও ইনস্টিটিউট অফ নার্সিং', sponsorEn: 'Sebabrata Hospital & Institute of Nursing',
       sponsorAddressBn: 'বাজারপাড়া, উলুবেড়িয়া, হাওড়া (বন্ধন ব্যাঙ্ক বিল্ডিং)', sponsorAddressEn: 'Bazarpara, Uluberia, Howrah (Bandhan Bank Building)' },
     contact: {}, support: {}, about: {}, vision: {}, privacy, terms,

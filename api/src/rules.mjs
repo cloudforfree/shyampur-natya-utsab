@@ -1,13 +1,13 @@
 // Checks on everything that comes in. Unknown fields are dropped.
 export class Bad extends Error { constructor(message, status = 400) { super(message); this.status = status; } }
 
-export const PRICE_TYPES = ['general', 'adult', 'kids', 'senior', 'family', 'student', 'guardian'];
+export const PRICE_TYPES = ['general', 'adult', 'kids', 'senior', 'student', 'guardian', 'family', 'family-2-2', 'family-2-3', 'family-3-2', 'family-4-2', 'family-4-4'];
 export const REQUEST_STATUS = ['new', 'called', 'confirmed', 'cancelled'];
 export const OFFER_KINDS = ['sponsor', 'donate', 'volunteer'];
 
 const both = (...names) => names.flatMap((n) => [`${n}Bn`, `${n}En`]);
 export const PAGE_FIELDS = {
-  home: [...both('edition', 'dates', 'venue', 'sponsor', 'sponsorAddress')],
+  home: [...both('venue', 'sponsor', 'sponsorAddress')],
   contact: ['phone', 'whatsapp', 'email', ...both('hours', 'cancel')],
   support: both('sponsor', 'donate', 'volunteer'),
   about: ['image', ...both('story')],
@@ -63,12 +63,14 @@ export const startsAt = (v) => {
   if (Number.isNaN(Date.parse(full))) throw new Bad('Date and time is not valid');
   return full;
 };
-export const show = (b) => ({
-  year: year(b.year), titleBn: text(b.titleBn, 120, 'Show name (Bangla)', true), titleEn: text(b.titleEn, 120, 'Show name (English)', true),
+/** The festival year is the year of the date. `types` are the ticket categories that exist now. */
+export const show = (b, types = PRICE_TYPES) => ({
+  year: startsAt(b.startsAt).slice(0, 4), titleBn: text(b.titleBn, 120, 'Drama name (Bangla)', true), titleEn: text(b.titleEn, 120, 'Drama name (English)', true),
   groupBn: text(b.groupBn, 120, 'Group (Bangla)'), groupEn: text(b.groupEn, 120, 'Group (English)'), startsAt: startsAt(b.startsAt),
+  venueBn: text(b.venueBn, 200, 'Venue (Bangla)'), venueEn: text(b.venueEn, 200, 'Venue (English)'),
   noteBn: text(b.noteBn, 600, 'Note (Bangla)'), noteEn: text(b.noteEn, 600, 'Note (English)'), poster: image(b.poster), trailer: youtube(b.trailer),
-  prices: (Array.isArray(b.prices) ? b.prices : []).slice(0, 12).map((p) => ({
-    type: oneOf(p.type, PRICE_TYPES, 'Ticket type'), price: int(p.price, 100000, 'Price'), seats: int(p.seats, 100000, 'Seats') })),
+  prices: (Array.isArray(b.prices) ? b.prices : []).slice(0, 20).map((p) => ({
+    type: oneOf(p.type, types, 'Ticket category'), price: int(p.price, 100000, 'Price'), seats: int(p.seats || 0, 100000, 'Seats') })),
 });
 export const page = (name, b) => {
   const fields = Object.hasOwn(PAGE_FIELDS, name) ? PAGE_FIELDS[name] : null;
