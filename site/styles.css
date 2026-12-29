@@ -105,3 +105,5 @@ footer{border-top:1px solid var(--line)}.tabs{background:var(--deep)}.tabs div{d
 @media (max-width:599px){.door span{display:none}.tools .btn{padding:0 10px}.tools{gap:6px}.brand{font-size:18px}}
 @media (max-width:379px){.pill{padding:0 7px;font-size:15px}nav.menu{gap:6px}.item.more{flex-basis:44px}}
 .card>h2+div{margin-top:12px}
+
+.later{visibility:hidden}.caret{display:inline-block;width:3px;height:.95em;margin:0 -3px 0 0;vertical-align:-.12em;background:var(--gold-text);animation:blink 1s steps(1) infinite}@keyframes blink{50%{opacity:0}}

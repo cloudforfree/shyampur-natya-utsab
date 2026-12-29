@@ -72,6 +72,15 @@ const reach = (m) => {
 /** Names stay on one line: a long one gets smaller letters, and only a very long one wraps. */
 const fitNames = () => document.querySelectorAll('.team h3').forEach((h) => { h.style.cssText = 'white-space:nowrap'; for (let px = 19; px >= 13 && h.scrollWidth > h.clientWidth; px--) h.style.fontSize = `${px}px`; if (h.scrollWidth > h.clientWidth) h.style.cssText = ''; });
 addEventListener('resize', fitNames); document.fonts?.addEventListener('loadingdone', fitNames);
+/** The name on the home page is typed letter by letter. The whole name keeps its place from the start, so nothing below it moves. */
+let typed = 0;
+const typeTitle = () => {
+  clearTimeout(typed); const h = $('[data-type]'); if (!h || !Intl.Segmenter || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const all = h.textContent; const letters = [...new Intl.Segmenter(lang.now, { granularity: 'grapheme' }).segment(all)].map((x) => x.segment); let n = 0; // whole Bangla letters, never half of one
+  h.setAttribute('aria-label', all);
+  const step = () => { h.innerHTML = html`<span aria-hidden="true">${letters.slice(0, n).join('')}<i class="caret"></i><span class="later">${letters.slice(n).join('')}</span></span>`; if (n++ < letters.length) typed = setTimeout(step, letters[n - 1] === ' ' ? 170 : 95); else typed = setTimeout(() => { h.textContent = all; }, 3200); };
+  step();
+};
 const footer = () => {
   // Each festival year has its own "Powered by". Until this year's is saved, the last one stays.
   const h = app.data?.years.find((y) => y.year <= current() && y.sponsorBn !== undefined);
@@ -158,7 +167,7 @@ const views = {
   home() {
     const { shows, pages: { home: h }, settings } = app.data; const year = current(); const list = shows.filter((s) => s.year === year); const about = app.data.years.find((y) => y.year === year);
     const trailer = list.find((s) => s.trailer && !started(s)) ?? list.find((s) => s.trailer);
-    return html`<div class="stack l"><section class="hero"><h1>${brand()} ${num(year ?? '')}</h1>${say(about, 'edition') && html`<div class="badge">${say(about, 'edition')}</div>`}<div class="when soft">${list.length > 0 && html`${dates(list[0].startsAt, list.at(-1).startsAt)}<br>`}${[...new Set(list.map(venueOf))].slice(0, 3).join(', ') || say(h, 'venue')}</div>${canAskNow().length > 0 && html`<a class="btn" href="/tickets">${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</a>`}</section>
+    return html`<div class="stack l"><section class="hero"><h1 data-type>${brand()} ${num(year ?? '')}</h1>${say(about, 'edition') && html`<div class="badge">${say(about, 'edition')}</div>`}<div class="when soft">${list.length > 0 && html`${dates(list[0].startsAt, list.at(-1).startsAt)}<br>`}${[...new Set(list.map(venueOf))].slice(0, 3).join(', ') || say(h, 'venue')}</div>${canAskNow().length > 0 && html`<a class="btn" href="/tickets">${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</a>`}</section>
     ${trailer && html`<section class="stack wide"><h2>${t('নতুন ট্রেলার', 'New trailer')}</h2>${video(trailer.trailer, say(trailer, 'title'), trailer.poster)}<a href="/show/${trailer.id}">${say(trailer, 'title')}</a></section>`}
     <section class="stack l"><h2>${t('এ বছরের অনুষ্ঠান', 'This year’s programme')}</h2>${list.length ? byDay(list).map(([d, l]) => html`<div class="day"><h3>${day(d)}</h3><div class="shows">${l.map(card)}</div></div>`) : soon()}</section></div>`;
   },
@@ -256,7 +265,7 @@ export const render = async ({ keepScroll = false } = {}) => {
   if (name === 'account') await reloadMe();
   if (name === 'account' && !app.me) return go('/login', true);
   const view = { '': 'home', show: 'show', tickets: 'tickets', archive: 'archive', gallery: 'gallery', journey: 'journey', vision: 'vision', team: 'team', support: 'support', contact: 'contact', login: 'login', signup: 'signup', account: 'account', photo: 'photo', etiquette: 'etiquette' }[name] ?? 'missing';
-  page.innerHTML = ['privacy', 'terms'].includes(name) ? views.legal(name) : views[view](arg); if (!keepScroll) scrollTo(0, 0); fitNames();
+  page.innerHTML = ['privacy', 'terms'].includes(name) ? views.legal(name) : views[view](arg); if (!keepScroll) scrollTo(0, 0); fitNames(); if (!keepScroll) typeTitle();
   fillTalk(); return undefined;
 };
 export const go = (path, replace) => { history[replace ? 'replaceState' : 'pushState']({}, '', path); return render(); };
