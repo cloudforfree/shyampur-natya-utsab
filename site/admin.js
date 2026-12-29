@@ -1,8 +1,8 @@
-import { $, api, auth, html, lang, raw, toast } from './lib.js';
-import { app, go, postName, reload } from './app.js';
+import { $, api, html, lang, raw, toast } from './lib.js';
+import { app, forget, go, postName, reload } from './app.js';
 
 let box; let me; let edit = {}; let tab;
-const TABS = [['overview', 'Overview'], ['programmes', 'Programmes'], ['gallery', 'Gallery'], ['team', 'Our team'], ['pages', 'Page text'], ['requests', 'Requests and seats'], ['offers', 'Offers of support']];
+const TABS = [['overview', 'Overview'], ['programmes', 'Programmes'], ['gallery', 'Gallery'], ['team', 'Our team'], ['pages', 'Page text'], ['requests', 'Requests and seats'], ['offers', 'Offers of support'], ['comments', 'Comments']];
 const sel = (on) => (on ? raw('selected') : '');
 const f = (label, name, value = '', more = '') => html`<label class="field"><span>${label}</span><input name="${name}" value="${value}" ${raw(more)}></label>`;
 const area = (label, name, value = '') => html`<label class="field"><span>${label}</span><textarea name="${name}" maxlength="4000">${value}</textarea></label>`;
@@ -21,8 +21,9 @@ const views = {
     const people = await api('GET', '/admin/people'); const s = app.data.settings;
     return html`<h1>Overview</h1><p class="soft">Any admin can use these switches. They change the website straight away.</p><div class="switches">
       ${switchBox('requestsOpen', 'Ticket requests', s.requestsOpen, s.requestsOpen ? 'Open. Every show has the ticket request button until its start time.' : 'Closed. Visitors cannot send requests.')}
+      ${switchBox('commentsOpen', 'Comments', s.commentsOpen, s.commentsOpen ? 'Open. Logged-in visitors can comment. Nothing appears until an admin approves it.' : 'Closed. Nobody can write new comments.')}
       ${switchBox('bookingOpen', 'Online booking', false, 'Comes next season, with online payment.', true)}
-      ${app.config.environment === 'test' ? html`<section class="card"><h2>Test site</h2><p class="soft">You are on the test site. Turn it off or on from the live site’s admin page.</p></section>` : me.testSite === null ? html`<section class="card"><h2>Test site</h2><p class="soft">Not set up yet.</p></section>` : switchBox('testSite', 'Test site', me.testSite, me.testSite ? 'Running, for signed-in admins only.' : 'Off. Changes here take a few minutes to reach everyone.')}</div>
+      ${app.config.environment === 'test' ? html`<section class="card"><h2>Test site</h2><p class="soft">You are on the test site. Turn it off or on from the live site’s admin page.</p></section>` : me.testSite === null ? html`<section class="card"><h2>Test site</h2><p class="soft">Not set up yet.</p></section>` : switchBox('testSite', 'Test site', me.testSite, me.testSite ? 'Running. Anyone with the link can open it.' : 'Off. Changes here take a few minutes to reach everyone.')}</div>
       <section class="stack s"><h2>Admins</h2>${me.superadmin && html`<form class="row end" data-save="invite">${f('Invite by email', 'email', '', 'type="email" required')}<button class="btn">Invite admin</button>${err}</form>`}<div>${people.map((p) => html`<div class="item-row"><div class="grow"><b>${p.email}</b><div class="dim">${p.superadmin ? 'Super admin' : 'Admin'}${p.waiting ? ', invited, not signed in yet' : ''}</div></div>${me.superadmin && !p.superadmin && act('Remove', 'removeAdmin', p.email)}</div>`)}</div></section>`;
   },
   async programmes() {
@@ -63,6 +64,11 @@ const views = {
     const all = await api('GET', '/admin/offers'); const kinds = { sponsor: 'Sponsor', donate: 'Donation', volunteer: 'Volunteer' };
     return html`<h1>Offers of support</h1><div>${all.map((o) => html`<div class="item-row"><div class="grow"><b>${o.name}</b><div><a href="tel:+91${o.phone}">${o.phone}</a></div><div class="dim small">Sent ${when(o.at)}</div></div><div class="grow"><b class="gold">${kinds[o.kind]}</b><div class="soft pre">${o.message}</div></div>${o.status === 'called' ? html`<span class="soft">Called</span>` : act('Mark as called', 'called', o.id)}</div>`)}${!all.length && html`<p class="soft">Nobody has written yet.</p>`}</div>`;
   },
+  async comments() {
+    const all = await api('GET', '/admin/comments'); const order = { new: 0, approved: 1, hidden: 1 }; const list = [...all].sort((a, b) => order[a.status] - order[b.status]); const waiting = all.filter((c) => c.status === 'new').length;
+    const about = (on) => { const [, k, id] = on.match(/^(show|photo|year)-(.*)$/); return k === 'show' ? app.data.shows.find((s) => s.id === id)?.titleBn ?? 'Removed show' : k === 'year' ? `Festival ${id}` : `Photo: ${app.data.photos.find((p) => p.id === id)?.captionBn || 'no description'}`; };
+    return html`<h1>Comments</h1><p class="soft">${waiting ? `${waiting} waiting for you.` : 'Nothing is waiting.'} Visitors see a comment only after it is approved. Their email is shown only here.</p><div>${list.map((c) => html`<div class="item-row"><div class="grow"><b>${c.name || 'Organiser'}</b> <span class="dim small">${c.email}</span><p class="pre">${c.text}</p><div class="dim small">${about(c.on)}, ${when(c.at)}</div></div><b class="gold">${{ new: 'Waiting', approved: 'Shown', hidden: 'Hidden' }[c.status]}</b>${c.status !== 'approved' && act('Approve', 'approve', c.id, '')}${c.status !== 'hidden' && act('Hide', 'hide', c.id)}${act('Delete', 'dropComment', c.id)}</div>`)}${!all.length && html`<p class="soft">No comments yet.</p>`}</div>`;
+  },
 };
 
 const draw = async () => {
@@ -70,7 +76,7 @@ const draw = async () => {
 };
 export const openAdmin = async (el, name) => {
   if (name !== tab) edit = { year: edit.year }; tab = views[name] && name !== 'rows' ? name : 'overview'; box = el;
-  try { me = await api('GET', '/admin/me'); await reload(); await draw(); } catch (e) { if (e.status === 401) { auth.signOut(); return go('/login', true); } box.innerHTML = html`<p class="error">Could not load this page. Check your connection and try again.</p>`; }
+  try { me = await api('GET', '/admin/me'); await reload(); await draw(); } catch (e) { if (e.status === 401) { forget(); return go('/login', true); } box.innerHTML = html`<p class="error">Could not load this page. Check your connection and try again.</p>`; }
   return undefined;
 };
 const saved = async (text = 'Saved') => { await reload(); await draw(); toast(text); };
@@ -100,13 +106,14 @@ const SAVE = {
 };
 const sure = (what) => confirm(`Remove ${what}? This cannot be undone.`);
 const ACT = {
-  signOut: async () => { auth.signOut(); await go('/', true); },
+  signOut: async () => { forget(); await go('/', true); },
   removeAdmin: async (id) => { if (sure(id)) { await api('POST', '/admin/people/remove', { email: id }); await saved('Removed'); } },
   editShow: async (id) => { edit.show = id; await draw(); $('#edit').scrollIntoView(); }, editMember: async (id) => { edit.member = id; await draw(); $('#edit').scrollIntoView(); },
   cancelEdit: async () => { edit.show = edit.member = null; await draw(); },
   removeShow: async (id) => { if (sure('this show')) { await api('DELETE', `/admin/shows/${id}`); await saved('Removed'); } }, removePhoto: async (id) => { if (sure('this photo')) { await api('DELETE', `/admin/photos/${id}`); await saved('Removed'); } }, removeMember: async (id) => { if (sure('this person')) { await api('DELETE', `/admin/team/${id}`); await saved('Removed'); } },
   addPrice: async () => { $('[data-prices]').insertAdjacentHTML('beforeend', priceRow()); }, dropPrice: async (_, b) => b.closest('[data-price]').remove(),
   up: async (id) => { await api('POST', `/admin/team/${id}/up`, {}); await saved('Moved'); }, page: async (id) => { edit.page = id; await draw(); },
+  approve: async (id) => { await api('PUT', `/admin/comments/${id}`, { status: 'approved' }); await saved('Approved'); }, hide: async (id) => { await api('PUT', `/admin/comments/${id}`, { status: 'hidden' }); await saved('Hidden'); }, dropComment: async (id) => { if (sure('this comment')) { await api('DELETE', `/admin/comments/${id}`); await saved('Removed'); } },
   called: async (id) => { await api('PUT', `/admin/offers/${id}`, { status: 'called' }); await draw(); },
   csv: async () => {
     const cell = (v) => `"${String(v ?? '').replace(/^(?=[=+\-@\t])/, "'").replace(/"/g, '""')}"`; const rows = views.rows.filter((q) => !edit.filter || q.show === edit.filter);

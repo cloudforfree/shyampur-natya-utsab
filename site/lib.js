@@ -45,6 +45,9 @@ export const auth = {
     if (r.ChallengeName === 'NEW_PASSWORD_REQUIRED') return { newPassword: async (p) => keep((await cognito('RespondToAuthChallenge', { ChallengeName: r.ChallengeName, Session: r.Session, ChallengeResponses: { USERNAME: email, NEW_PASSWORD: p } })).AuthenticationResult) };
     if (!r.AuthenticationResult) throw new Error('Error'); keep(r.AuthenticationResult); return {};
   },
+  signUp: (name, email, password) => cognito('SignUp', { Username: email, Password: password, UserAttributes: [{ Name: 'email', Value: email }, { Name: 'name', Value: name }] }),
+  confirm: (email, code) => cognito('ConfirmSignUp', { Username: email, ConfirmationCode: code }),
+  resend: (email) => cognito('ResendConfirmationCode', { Username: email }),
   sendCode: (email) => cognito('ForgotPassword', { Username: email }),
   resetWithCode: (email, code, password) => cognito('ConfirmForgotPassword', { Username: email, ConfirmationCode: code, Password: password }),
   signOut() { session = null; mem.set('session', null); },
@@ -54,7 +57,7 @@ export const auth = {
     return session.id;
   },
 };
-export const loginError = (e) => ({ NotAuthorizedException: t('ইমেল বা পাসওয়ার্ড ঠিক নয়।', 'That email or password is not right.'), UserNotFoundException: t('ইমেল বা পাসওয়ার্ড ঠিক নয়।', 'That email or password is not right.'), CodeMismatchException: t('কোডটি ঠিক নয়।', 'That code is not right.'), ExpiredCodeException: t('কোডের সময় শেষ। নতুন কোড নিন।', 'That code has expired. Ask for a new one.'), InvalidPasswordException: t('পাসওয়ার্ডে অন্তত ১০টি অক্ষর দিন, বড় হাতের, ছোট হাতের অক্ষর ও সংখ্যা মিলিয়ে।', 'Use at least 10 characters with a capital letter, a small letter and a number.'), LimitExceededException: t('অনেকবার চেষ্টা হয়েছে। একটু পরে আবার করুন।', 'Too many tries. Please wait a while.'), TooManyRequestsException: t('একটু পরে আবার করুন।', 'Please wait a moment and try again.') })[e.message] ?? t('কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।', 'Something went wrong. Please try again.');
+export const loginError = (e) => ({ NotAuthorizedException: t('ইমেল বা পাসওয়ার্ড ঠিক নয়।', 'That email or password is not right.'), UserNotFoundException: t('ইমেল বা পাসওয়ার্ড ঠিক নয়।', 'That email or password is not right.'), CodeMismatchException: t('কোডটি ঠিক নয়।', 'That code is not right.'), ExpiredCodeException: t('কোডের সময় শেষ। নতুন কোড নিন।', 'That code has expired. Ask for a new one.'), InvalidPasswordException: t('পাসওয়ার্ডে অন্তত ১০টি অক্ষর দিন, বড় হাতের, ছোট হাতের অক্ষর ও সংখ্যা মিলিয়ে।', 'Use at least 10 characters with a capital letter, a small letter and a number.'), UsernameExistsException: t('এই ইমেলে আগেই অ্যাকাউন্ট আছে। লগইন করুন।', 'There is already an account with this email. Please log in.'), CodeDeliveryFailureException: t('কোড পাঠানো গেল না। একটু পরে আবার চেষ্টা করুন।', 'We could not email the code. Please try again later.'), LimitExceededException: t('অনেকবার চেষ্টা হয়েছে। একটু পরে আবার করুন।', 'Too many tries. Please wait a while.'), TooManyRequestsException: t('একটু পরে আবার করুন।', 'Please wait a moment and try again.') })[e.message] ?? t('কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।', 'Something went wrong. Please try again.');
 
 export const api = async (method, path, body) => {
   const token = await auth.token();

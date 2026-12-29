@@ -3,7 +3,7 @@ import { createApp } from './app.mjs';
 import { dynamoStore } from './store.mjs';
 import { cognitoAuth } from './auth.mjs';
 import { S3Client, PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
-import { CognitoIdentityProviderClient, AdminCreateUserCommand, AdminAddUserToGroupCommand, AdminDeleteUserCommand, AdminUserGlobalSignOutCommand, AdminListGroupsForUserCommand, ListUsersInGroupCommand } from '@aws-sdk/client-cognito-identity-provider';
+import { CognitoIdentityProviderClient, AdminCreateUserCommand, AdminAddUserToGroupCommand, AdminDeleteUserCommand, AdminGetUserCommand, AdminRemoveUserFromGroupCommand, AdminUserGlobalSignOutCommand, AdminListGroupsForUserCommand, ListUsersInGroupCommand } from '@aws-sdk/client-cognito-identity-provider';
 import { LambdaClient, InvokeCommand } from '@aws-sdk/client-lambda';
 
 const { TABLE, MEDIA_BUCKET, USER_POOL_ID: UserPoolId, CLIENT_ID, ENVIRONMENT, AWS_REGION, TEST_SWITCH, ORIGIN_KEY } = process.env;
@@ -17,15 +17,21 @@ const inGroup = async (GroupName) => {
 const people = {
   list: async () => [...await inGroup('superadmin'), ...await inGroup('admin')],
   invite: async (email) => {
-    try { await idp.send(new AdminCreateUserCommand({ UserPoolId, Username: email, DesiredDeliveryMediums: ['EMAIL'], UserAttributes: [{ Name: 'email', Value: email }, { Name: 'email_verified', Value: 'true' }] })); }
-    catch (e) { if (e.name !== 'UsernameExistsException') throw e; }
+    const create = () => idp.send(new AdminCreateUserCommand({ UserPoolId, Username: email, DesiredDeliveryMediums: ['EMAIL'], UserAttributes: [{ Name: 'email', Value: email }, { Name: 'email_verified', Value: 'true' }] }));
+    try { await create(); } catch (e) {
+      if (e.name !== 'UsernameExistsException') throw e;
+      // Someone may have signed up with this address without proving it is theirs. Start that account afresh, so they never become an admin.
+      const u = await idp.send(new AdminGetUserCommand({ UserPoolId, Username: email }));
+      if (u.UserStatus === 'UNCONFIRMED') { await idp.send(new AdminDeleteUserCommand({ UserPoolId, Username: email })); await create(); }
+    }
     await idp.send(new AdminAddUserToGroupCommand({ UserPoolId, Username: email, GroupName: 'admin' }));
   },
   remove: async (email) => {
     const { Groups } = await idp.send(new AdminListGroupsForUserCommand({ UserPoolId, Username: email }));
     if (Groups.some((g) => g.GroupName === 'superadmin')) return;
+    // They keep an ordinary account, with their own requests and comments.
+    await idp.send(new AdminRemoveUserFromGroupCommand({ UserPoolId, Username: email, GroupName: 'admin' }));
     await idp.send(new AdminUserGlobalSignOutCommand({ UserPoolId, Username: email }));
-    await idp.send(new AdminDeleteUserCommand({ UserPoolId, Username: email }));
   },
 };
 const media = {

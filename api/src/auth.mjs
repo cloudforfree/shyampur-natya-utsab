@@ -20,7 +20,7 @@ export const cognitoAuth = ({ region, poolId, clientId, fetchKeys, now = Date.no
       const c = part(p);
       if (c.iss !== issuer || c.aud !== clientId || c.token_use !== 'id' || !(c.exp * 1000 > now())) return null;
       const groups = c['cognito:groups'] ?? [];
-      return { email: c.email, admin: groups.includes('admin') || groups.includes('superadmin'), superadmin: groups.includes('superadmin') };
+      return { id: c.sub, name: String(c.name ?? '').slice(0, 80), email: c.email, admin: groups.includes('admin') || groups.includes('superadmin'), superadmin: groups.includes('superadmin') };
     } catch { return null; }
   };
 };

@@ -4,17 +4,22 @@ export const privacy = {
   bodyBn: `## আমরা কী তথ্য নিই
 টিকিটের অনুরোধ পাঠালে আপনার নাম, ফোন নম্বর, এলাকা (লিখলে) আর কোন নাটক দেখতে চান। স্পনসর, অনুদান বা স্বেচ্ছাসেবার জন্য লিখলে আপনার নাম, ফোন নম্বর আর বার্তা।
 
+অ্যাকাউন্ট খোলা বাধ্যতামূলক নয়। খুললে আপনার নাম, ইমেল আর পাসওয়ার্ড লাগে। পাসওয়ার্ড আমরা দেখতে পাই না।
+
 ## কেন নিই
-শুধু টিকিট, আসন বা আপনার প্রস্তাব নিয়ে আপনার সঙ্গে যোগাযোগ করতে। আমরা আপনার তথ্য বিক্রি করি না, বিজ্ঞাপনের জন্যও ব্যবহার করি না।
+টিকিট, আসন বা আপনার প্রস্তাব নিয়ে যোগাযোগ করতে, আর অ্যাকাউন্ট থাকলে আপনার অনুরোধ, লাইক ও মন্তব্য আপনাকে দেখাতে। আমরা আপনার তথ্য বিক্রি করি না, বিজ্ঞাপনের জন্যও ব্যবহার করি না।
 
 ## কারা দেখতে পান
 উৎসবের অ্যাডমিনরা, যাঁরা আপনাকে ফোন করবেন। তথ্য রাখা থাকে Amazon Web Services-এর মুম্বই অঞ্চলের সার্ভারে।
 
 ## কতদিন রাখি
-টিকিটের অনুরোধ নাটকের তারিখের প্রায় ছয় মাস পরে, আর সাহায্যের প্রস্তাব পাঠানোর প্রায় এক বছর পরে নিজে থেকেই মুছে যায়।
+টিকিটের অনুরোধ নাটকের তারিখের প্রায় ছয় মাস পরে, আর সাহায্যের প্রস্তাব পাঠানোর প্রায় এক বছর পরে নিজে থেকেই মুছে যায়। অ্যাকাউন্ট, লাইক ও মন্তব্য থাকে যতদিন না আপনি সেগুলি সরান বা আমাদের মুছতে বলেন।
+
+## লাইক ও মন্তব্য
+অ্যাডমিন অনুমোদন করলে আপনার নাম আর মন্তব্য সবাই দেখতে পান। আপনার ইমেল কখনও দেখানো হয় না। নিজের মন্তব্য আপনি যেকোনো সময় মুছতে পারেন।
 
 ## আপনার ডিভাইসে কী থাকে
-আপনার বেছে নেওয়া ভাষা, আর আপনি আগে এসেছেন কি না, যাতে দর্শক সংখ্যা দু'বার না গোনা হয়। অ্যাডমিনদের ক্ষেত্রে লগইনও থাকে। বিজ্ঞাপনের কুকি আমরা ব্যবহার করি না।
+আপনার বেছে নেওয়া ভাষা, আর আপনি আগে এসেছেন কি না, যাতে দর্শক সংখ্যা দু'বার না গোনা হয়। লগইন করলে সেই লগইনও থাকে। বিজ্ঞাপনের কুকি আমরা ব্যবহার করি না।
 
 ## নিরাপত্তার জন্য
 একই জায়গা থেকে অতিরিক্ত অনুরোধ আটকাতে আপনার ইন্টারনেট ঠিকানার একটি সাংকেতিক রূপ অল্প সময়ের জন্য রাখা হয়।
@@ -23,24 +28,29 @@ export const privacy = {
 অক্ষরের ছাঁদ আসে Google থেকে, আর ভিডিও ও ভিডিওর ছবি YouTube থেকে। তারা আপনার ইন্টারনেট ঠিকানা দেখতে পারে এবং তাদের নিজেদের নীতি মেনে চলে।
 
 ## ছোটরা
-বয়স ১৮-র কম হলে বাবা, মা বা অভিভাবককে ফর্ম পূরণ করতে বলুন।
+বয়স ১৮-র কম হলে বাবা, মা বা অভিভাবককে ফর্ম পূরণ করতে বা অ্যাকাউন্ট খুলতে বলুন।
 
 ## আপনার অধিকার
 আপনার তথ্য দেখতে, ঠিক করতে বা মুছে দিতে চাইলে, কিংবা গ্যালারি থেকে নিজের ছবি সরাতে চাইলে যোগাযোগ পাতায় দেওয়া নম্বরে জানান।`,
   bodyEn: `## What we collect
 When you request a ticket: your name, phone number, area (if you give it) and the play you want to see. When you offer to sponsor, donate or volunteer: your name, phone number and message.
 
+You do not need an account. If you make one, we ask for your name, email and a password. We cannot see your password.
+
 ## Why we collect it
-Only to contact you about your ticket, your seat or your offer. We do not sell your details or use them for advertising.
+To contact you about your ticket, your seat or your offer and, if you have an account, to show you your requests, likes and comments. We do not sell your details or use them for advertising.
 
 ## Who can see it
 The festival admins who will call you. Your details are stored on Amazon Web Services servers in the Mumbai region.
 
 ## How long we keep it
-Ticket requests delete themselves about six months after the date of the play. Offers of support delete themselves about a year after you send them.
+Ticket requests delete themselves about six months after the date of the play. Offers of support delete themselves about a year after you send them. Accounts, likes and comments stay until you remove them or ask us to.
+
+## Likes and comments
+Once an admin approves your comment, everyone can see it with your name. Your email is never shown. You can delete your own comments at any time.
 
 ## What is kept on your device
-The language you chose, and whether you have visited before, so that we do not count you twice. For admins, the login as well. We do not use advertising cookies.
+The language you chose, and whether you have visited before, so that we do not count you twice. If you log in, the login as well. We do not use advertising cookies.
 
 ## To keep the site safe
 We keep a scrambled form of your internet address for a short time, to stop too many requests coming from one place.
@@ -49,7 +59,7 @@ We keep a scrambled form of your internet address for a short time, to stop too 
 Fonts come from Google, and videos and their pictures come from YouTube. They can see your internet address and follow their own policies.
 
 ## Children
-If you are under 18, please ask a parent or guardian to fill in the form.
+If you are under 18, please ask a parent or guardian to fill in the form or make the account.
 
 ## Your rights
 To see, correct or delete your details, or to have your photo taken out of the gallery, contact us using the number on the Contact us page.`,
@@ -75,6 +85,9 @@ export const terms = {
 
 ## সঠিক তথ্য দিন
 নিজের আসল নাম ও ফোন নম্বর দিন। অন্যের হয়ে মিথ্যা অনুরোধ পাঠাবেন না।
+
+## মন্তব্য
+ভদ্র ভাষায় লিখুন। গালিগালাজ, বিজ্ঞাপন, অন্যের ব্যক্তিগত তথ্য বা মিথ্যা কথা লিখবেন না। প্রতিটি মন্তব্য অ্যাডমিন দেখে অনুমোদন করেন, আর যেকোনো মন্তব্য সরিয়ে দিতে পারেন।
 
 ## ছবি ও লেখা
 পোস্টার, ছবি ও ভিডিওর স্বত্ব উৎসব এবং সংশ্লিষ্ট নাট্যদল ও শিল্পীদের। অনুমতি ছাড়া ব্যবসার কাজে ব্যবহার করবেন না।
@@ -102,9 +115,15 @@ Plays, dates, times or the venue may change. Changes will be announced on this w
 ## Give correct details
 Use your own real name and phone number. Do not send false requests on behalf of others.
 
+## Comments
+Please be polite. Do not post abuse, advertising, other people's private details or false statements. An admin reads every comment before it appears, and may remove any comment.
+
 ## Pictures and text
 Posters, photos and videos belong to the festival and to the theatre groups and artists concerned. Do not use them for business without permission.
 
 ## Changes to these terms
 If these terms change, the new version will be on this page. If you have a question, see the Contact us page.`,
 };
+
+// Fingerprints of the drafts before accounts existed. A saved page that still matches is swapped for the new draft; one that an admin has edited is left alone.
+export const oldDrafts = {"privacy": {"bodyBn": "5e541a819a852ad8", "bodyEn": "1b53ff7546e1fd08"}, "terms": {"bodyBn": "c18170718b7742d2", "bodyEn": "9ce5e069a6147920"}};

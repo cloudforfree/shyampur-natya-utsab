@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import * as r from './rules.mjs';
 import { seed } from './seed.mjs';
+import { oldDrafts } from './legal.mjs';
 const { Bad } = r;
 
 const strip = ({ pk, sk, ttl, ...rest }) => rest;
@@ -24,6 +25,11 @@ export const createApp = ({ store, auth, media, people, testSite, config, now = 
       for (const [name, p] of Object.entries(seed.pages)) await store.put({ pk: 'PAGE', sk: name, ...p }, { onlyNew: true });
       await store.put({ pk: 'SETTINGS', sk: 'main', ...seed.settings }, { onlyNew: true }); // last, so a broken run starts again
     }
+    for (const [name, marks] of Object.entries(oldDrafts)) {
+      const p = await store.get('PAGE', name); let changed = false;
+      for (const [k, mark] of Object.entries(marks)) if (p && createHash('sha256').update(p[k] ?? '').digest('hex').startsWith(mark)) { p[k] = seed.pages[name][k]; changed = true; }
+      if (changed) await store.put(p);
+    }
     seeded = true;
   };
   const settings = async () => strip(await store.get('SETTINGS', 'main'));
@@ -34,17 +40,28 @@ export const createApp = ({ store, auth, media, people, testSite, config, now = 
     if (await store.add('RATE', `${what}#${who}`, 'n', 1, Math.floor(now() / 1000) + 1800) > max) throw new Bad('slow-down', 429);
   };
 
+  const real = async (v) => { const x = r.target(v); if (!(await store.get(x.pk, x.sk))) throw new Bad('Not found', 404); return x.key; };
+  const open = ({ id, at, name, team, text }) => ({ id, at, name, team, text });
+  // Every comment is in COMMENT for the admins. Approved ones are also under TALK#…, which is all that visitors get.
+  const setComment = async (c, status) => {
+    const was = c.status === 'approved'; const is = status === 'approved'; c.status = status;
+    if (is && !was && (await store.put({ ...c, pk: `TALK#${c.on}`, sk: c.id }, { onlyNew: true }))) await store.add('LIKES', c.on, 'comments', 1);
+    if (!is && (await store.del(`TALK#${c.on}`, c.id))) await store.add('LIKES', c.on, 'comments', -1);
+    if (status === 'gone') { await store.del('COMMENT', c.id); await store.del(`BY#${c.user}`, c.id); } else { await store.put({ ...c, pk: 'COMMENT', sk: c.id }); await store.put({ pk: `BY#${c.user}`, sk: c.id, id: c.id }); }
+  };
+
   const site = async () => {
-    const [years, shows, pages, team, photos, set, visits] = await Promise.all([
-      store.list('YEAR'), store.list('SHOW'), store.list('PAGE'), store.list('TEAM'), store.list('PHOTO'), settings(), store.get('COUNT', 'visits')]);
-    const { visitorBase = 0, ...open } = set;
+    const [years, shows, pages, team, photos, likes, set, visits] = await Promise.all([
+      store.list('YEAR'), store.list('SHOW'), store.list('PAGE'), store.list('TEAM'), store.list('PHOTO'), store.list('LIKES'), settings(), store.get('COUNT', 'visits')]);
+    const { visitorBase = 0, ...rest } = set;
     return {
-      settings: open, visitors: visitorBase + (visits?.n ?? 0),
+      settings: { ...rest, commentsOpen: rest.commentsOpen !== false }, visitors: visitorBase + (visits?.n ?? 0),
       years: years.map(strip).filter((y) => y.published).sort((a, b) => b.year - a.year),
       shows: shows.map(strip).sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
       pages: Object.fromEntries(pages.map((p) => [p.sk, strip(p)])),
       team: team.map(strip).sort((a, b) => a.order - b.order),
       photos: photos.map(strip).sort((a, b) => a.order - b.order),
+      likes: Object.fromEntries(likes.map((l) => [l.sk, { likes: l.likes ?? 0, comments: l.comments ?? 0 }])),
     };
   };
 
@@ -53,7 +70,7 @@ export const createApp = ({ store, auth, media, people, testSite, config, now = 
     'GET /site': site,
     'POST /visit': async ({ ip }) => { await limit(ip, 'visit', 5).then(() => store.add('COUNT', 'visits', 'n', 1), () => {}); return { ok: true }; },
 
-    'POST /requests': async ({ body, ip }) => {
+    'POST /requests': async ({ body, ip, user }) => {
       if (body.website) return { ok: true }; // hidden field that only robots fill in
       const item = { name: r.text(body.name, 80, 'name', true), phone: r.phone(body.phone), area: r.text(body.area, 120, 'area') };
       if (!(await settings()).requestsOpen) throw new Bad('closed', 409);
@@ -62,7 +79,7 @@ export const createApp = ({ store, auth, media, people, testSite, config, now = 
       if (Date.parse(show.startsAt) <= now()) throw new Bad('started', 409);
       await limit(ip, 'form', 40);
       const at = new Date(now()).toISOString(); const id = `${at.replace(/\D/g, '')}-${randomUUID().slice(0, 8)}`;
-      await store.put({ pk: 'REQUEST', sk: id, id, at, ...item, show: show.id, status: 'new', seat: '', ttl: Math.floor(Date.parse(show.startsAt) / 1000) + 182 * 86400 });
+      await store.put({ pk: 'REQUEST', sk: id, id, at, ...item, show: show.id, status: 'new', seat: '', ...(user && { user: user.id }), ttl: Math.floor(Date.parse(show.startsAt) / 1000) + 182 * 86400 });
       return { ok: true };
     },
     'POST /offers': async ({ body, ip }) => {
@@ -74,11 +91,45 @@ export const createApp = ({ store, auth, media, people, testSite, config, now = 
       return { ok: true };
     },
 
+    'GET /talk/:id': async ({ id }) => (await store.list(`TALK#${await real(id)}`)).reverse().map(open),
+
+    // Anyone who is logged in
+    'GET /my/account': async ({ user }) => {
+      const [requests, likes, by] = await Promise.all([store.list('REQUEST'), store.list(`LIKE#${user.id}`), store.list(`BY#${user.id}`)]);
+      const comments = (await Promise.all(by.map((b) => store.get('COMMENT', b.id)))).filter(Boolean);
+      return { name: user.name, email: user.email, admin: user.admin, likes: likes.map((l) => l.sk),
+        requests: requests.filter((q) => q.user === user.id).reverse().map(({ id, at, show, name, phone, area, status, seat }) => ({ id, at, show, name, phone, area, status, seat: status === 'confirmed' ? seat : '' })),
+        comments: comments.reverse().map(({ id, at, on, text, status }) => ({ id, at, on, text, status })) };
+    },
+    'PUT /my/likes/:id': async ({ id, body, user }) => {
+      const key = await real(id); await limit(user.id, 'like', 200);
+      const changed = body.on === true ? await store.put({ pk: `LIKE#${user.id}`, sk: key }, { onlyNew: true }) : await store.del(`LIKE#${user.id}`, key);
+      const n = changed ? await store.add('LIKES', key, 'likes', body.on === true ? 1 : -1) : ((await store.get('LIKES', key))?.likes ?? 0);
+      return { on: body.on === true, likes: n };
+    },
+    'POST /my/comments': async ({ body, user }) => {
+      const words = r.text(body.text, 600, 'comment', true); const on = await real(body.on);
+      if ((await settings()).commentsOpen === false) throw new Bad('comments-closed', 409);
+      await limit(user.id, 'comment', 10);
+      const at = new Date(now()).toISOString(); const c = { id: `${at.replace(/\D/g, '')}-${randomUUID().slice(0, 8)}`, at, on, user: user.id, email: user.email, name: user.name, team: user.admin, text: words, status: 'new' };
+      await setComment(c, user.admin ? 'approved' : 'new'); return { ...open(c), status: c.status };
+    },
+    'DELETE /my/comments/:id': async ({ id, user }) => {
+      const c = await store.get('COMMENT', r.id(id)); if (!c || c.user !== user.id) throw new Bad('Not found', 404);
+      await setComment(c, 'gone'); return { ok: true };
+    },
+
+    'GET /admin/comments': async () => (await store.list('COMMENT')).reverse().map(({ user, ...c }) => strip(c)),
+    'PUT /admin/comments/:id': async ({ id, body, user }) => {
+      const c = await store.get('COMMENT', r.id(id)); if (!c) throw new Bad('Not found', 404);
+      c.by = user.email; await setComment(c, r.oneOf(body.status, ['approved', 'hidden'], 'Status')); return { ok: true };
+    },
+    'DELETE /admin/comments/:id': async ({ id }) => { const c = await store.get('COMMENT', r.id(id)); if (c) await setComment(c, 'gone'); return { ok: true }; },
     'GET /admin/me': async ({ user }) => ({ ...user, testSite: testSite ? await testSite.get() : null }),
     'GET /admin/years': async () => (await store.list('YEAR')).map(strip).sort((a, b) => b.year - a.year),
     'PUT /admin/settings': async ({ body }) => {
       const s = await settings();
-      for (const k of ['requestsOpen', 'bookingOpen']) if (typeof body[k] === 'boolean') s[k] = body[k];
+      for (const k of ['requestsOpen', 'bookingOpen', 'commentsOpen']) if (typeof body[k] === 'boolean') s[k] = body[k];
       if (s.bookingOpen) throw new Bad('Online payment is not built yet. It comes next season.');
       await store.put({ pk: 'SETTINGS', sk: 'main', ...s }); return s;
     },
@@ -169,7 +220,7 @@ export const createApp = ({ store, auth, media, people, testSite, config, now = 
     },
   };
   const table = Object.entries(routes).map(([k, fn]) => {
-    const [method, path] = k.split(' '); return { method, fn, admin: path.startsWith('/admin/'), re: new RegExp(`^${path.replace(':id', '(?<id>[\\w-]+)')}$`) };
+    const [method, path] = k.split(' '); return { method, fn, admin: path.startsWith('/admin/'), mine: path.startsWith('/my/'), re: new RegExp(`^${path.replace(':id', '(?<id>[\\w-]+)')}$`) };
   });
 
   return async ({ method, path, headers = {}, body, ip = '' }) => {
@@ -177,7 +228,7 @@ export const createApp = ({ store, auth, media, people, testSite, config, now = 
       for (const t of table) {
         const m = t.method === method && path.match(t.re); if (!m) continue;
         const user = await auth(headers.authorization);
-        if (t.admin && !user?.admin) throw new Bad('login', 401);
+        if ((t.admin && !user?.admin) || (t.mine && !user)) throw new Bad('login', 401);
         let data = {};
         if (body) { try { data = JSON.parse(body); } catch { throw new Bad('Not valid'); } if (!data || typeof data !== 'object') throw new Bad('Not valid'); }
         if (path !== '/config') await ensureSeed();

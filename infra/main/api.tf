@@ -50,7 +50,8 @@ data "aws_iam_policy_document" "api" {
   statement {
     actions = [
       "cognito-idp:AdminCreateUser", "cognito-idp:AdminAddUserToGroup", "cognito-idp:AdminDeleteUser",
-      "cognito-idp:AdminUserGlobalSignOut", "cognito-idp:AdminListGroupsForUser", "cognito-idp:ListUsersInGroup",
+      "cognito-idp:AdminUserGlobalSignOut", "cognito-idp:AdminGetUser", "cognito-idp:AdminRemoveUserFromGroup",
+      "cognito-idp:AdminListGroupsForUser", "cognito-idp:ListUsersInGroup",
     ]
     resources = [aws_cognito_user_pool.main.arn]
   }

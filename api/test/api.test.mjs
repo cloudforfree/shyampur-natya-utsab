@@ -10,7 +10,7 @@ const before = Date.parse('2027-01-05T12:00:00+05:30');
 const make = ({ environment = 'live', at = before } = {}) => {
   const clock = { at }; const store = memoryStore(); const calls = [];
   const app = createApp({ store, now: () => clock.at, config: { environment, region: 'x', clientId: 'c' },
-    auth: async (h) => ({ 'a': { email: 'a@x.in', admin: true }, 's': { email: 's@x.in', admin: true, superadmin: true }, 'u': { email: 'u@x.in', admin: false } })[h] ?? null,
+    auth: async (h) => ({ 'a': { id: 'A', name: '', email: 'a@x.in', admin: true }, 's': { id: 'S', name: '', email: 's@x.in', admin: true, superadmin: true }, 'u': { id: 'U', name: 'রীতা', email: 'u@x.in', admin: false }, 'v': { id: 'V', name: 'V', email: 'v@x.in', admin: false } })[h] ?? null,
     media: { save: async (...a) => calls.push(a), remove: async (p) => calls.push(['remove', p]) },
     people: { list: async () => [], invite: async (e) => calls.push(['invite', e]), remove: async (e) => calls.push(['gone', e]) },
     testSite: environment === 'live' ? { get: async () => true, set: async (on) => calls.push(['test', on]) } : null });
@@ -60,7 +60,7 @@ test('test site is open to visitors, but its admin area is not', async () => {
 });
 test('every admin route needs an admin', async () => {
   const { call } = make();
-  for (const x of ['GET /admin/me', 'PUT /admin/settings', 'POST /admin/posts', 'PUT /admin/test-site', 'PUT /admin/pages/home', 'PUT /admin/years/2028', 'POST /admin/shows', 'PUT /admin/shows/a', 'DELETE /admin/shows/a', 'POST /admin/photos', 'DELETE /admin/photos/a', 'PUT /admin/team/new', 'POST /admin/team/a/up', 'DELETE /admin/team/a', 'POST /admin/upload', 'GET /admin/requests', 'GET /admin/offers', 'GET /admin/people', 'POST /admin/people', 'POST /admin/people/remove'])
+  for (const x of ['GET /admin/me', 'PUT /admin/settings', 'POST /admin/posts', 'PUT /admin/test-site', 'PUT /admin/pages/home', 'PUT /admin/years/2028', 'POST /admin/shows', 'PUT /admin/shows/a', 'DELETE /admin/shows/a', 'POST /admin/photos', 'DELETE /admin/photos/a', 'PUT /admin/team/new', 'POST /admin/team/a/up', 'DELETE /admin/team/a', 'POST /admin/upload', 'GET /admin/requests', 'GET /admin/offers', 'GET /admin/people', 'POST /admin/people', 'POST /admin/people/remove', 'GET /admin/comments', 'PUT /admin/comments/a', 'DELETE /admin/comments/a'])
     for (const who of [undefined, 'u']) assert.equal((await call(x, x.startsWith('GET') ? null : {}, who)).status, 401, x);
 });
 test('only the super admin manages admins', async () => {
@@ -103,4 +103,42 @@ test('login tokens: only good ones pass', async () => {
   const token = (over = {}, key = good.privateKey, head = {}) => { const d = `${enc({ alg: 'RS256', kid: 'k1', ...head })}.${enc({ iss: 'https://cognito-idp.ap-south-1.amazonaws.com/p', aud: 'c', token_use: 'id', exp: now / 1000 + 60, email: 'a@x.in', 'cognito:groups': ['admin'], ...over })}`; return `Bearer ${d}.${sign('RSA-SHA256', Buffer.from(d), key).toString('base64url')}`; };
   assert.equal((await auth(token())).admin, true); assert.equal((await auth(token({ 'cognito:groups': undefined }))).admin, false);
   for (const t of [token({}, bad.privateKey), token({ exp: now / 1000 - 1 }), token({ aud: 'z' }), token({ iss: 'z' }), token({ token_use: 'access' }), token({}, undefined, { alg: 'none' }), 'Bearer a.b.c', '', undefined]) assert.equal(await auth(t), null);
+});
+
+const P = 'show-inochi';
+test('liking needs a login, and counts each person once', async () => {
+  const { call } = make(); assert.equal((await call(`PUT /my/likes/${P}`, { on: true })).status, 401);
+  for (const who of ['u', 'u', 'v']) await call(`PUT /my/likes/${P}`, { on: true }, who);
+  assert.equal((await call('GET /site')).body.likes[P].likes, 2); assert.deepEqual((await call('GET /my/account', null, 'u')).body.likes, [P]);
+  for (let i = 0; i < 2; i++) await call(`PUT /my/likes/${P}`, { on: false }, 'u'); assert.equal((await call('GET /site')).body.likes[P].likes, 1);
+  for (const bad of ['show-nope', 'settings-main', 'request-1', 'page-home']) assert.equal((await call(`PUT /my/likes/${bad}`, { on: true }, 'u')).status, 404);
+});
+test('a comment is public only after an admin approves it, and never with an email', async () => {
+  const { call } = make(); const say = (who, text = 'খুব ভালো') => call('POST /my/comments', { on: P, text }, who); const seen = async () => (await call(`GET /talk/${P}`)).body;
+  assert.equal((await say(undefined)).status, 401); assert.equal((await say('u')).body.status, 'new'); assert.equal((await seen()).length, 0); assert.equal((await say('u', ' ')).status, 400);
+  const [c] = (await call('GET /admin/comments', null, 'a')).body; assert.equal(c.email, 'u@x.in'); assert.equal((await call(`PUT /admin/comments/${c.id}`, { status: 'approved' }, 'u')).status, 401);
+  for (let i = 0; i < 2; i++) await call(`PUT /admin/comments/${c.id}`, { status: 'approved' }, 'a');
+  assert.deepEqual(Object.keys((await seen())[0]).sort(), ['at', 'id', 'name', 'team', 'text']); assert.equal((await call('GET /site')).body.likes[P].comments, 1);
+  await call(`PUT /admin/comments/${c.id}`, { status: 'hidden' }, 'a'); assert.equal((await seen()).length, 0); assert.equal((await call('GET /site')).body.likes[P].comments, 0);
+  assert.equal((await say('a')).body.status, 'approved'); assert.equal((await seen())[0].team, true);
+});
+test('people can delete their own comments only', async () => {
+  const { call } = make(); const c = (await call('POST /my/comments', { on: 'year-2026', text: 'x' }, 'u')).body; await call(`PUT /admin/comments/${c.id}`, { status: 'approved' }, 'a');
+  assert.equal((await call(`DELETE /my/comments/${c.id}`, null, 'v')).status, 404); assert.equal((await call(`DELETE /my/comments/${c.id}`, null, 'u')).status, 200);
+  assert.equal((await call('GET /talk/year-2026')).body.length, 0); assert.equal((await call('GET /admin/comments', null, 'a')).body.length, 0); assert.equal((await call('GET /my/account', null, 'u')).body.comments.length, 0);
+});
+test('comments can be switched off, and one person cannot flood them', async () => {
+  const { call } = make(); const say = () => call('POST /my/comments', { on: P, text: 'x' }, 'u'); for (let i = 0; i < 10; i++) assert.equal((await say()).status, 200); assert.equal((await say()).status, 429);
+  await call('PUT /admin/settings', { commentsOpen: false }, 'a'); assert.deepEqual((await say()).body, { error: 'comments-closed' }); assert.equal((await call('GET /site')).body.settings.commentsOpen, false);
+});
+test('people see their own ticket requests, and guests can still ask', async () => {
+  const { call } = make(); await call('POST /requests', ask); await call('POST /requests', ask, 'u'); const mine = async (w) => (await call('GET /my/account', null, w)).body.requests;
+  assert.equal((await call('GET /my/account')).status, 401); assert.equal((await mine('u')).length, 1); assert.equal((await mine('v')).length, 0);
+  const id = (await mine('u'))[0].id; await call(`PUT /admin/requests/${id}`, { seat: 'B-12' }, 'a'); assert.equal((await mine('u'))[0].seat, ''); await call(`PUT /admin/requests/${id}`, { status: 'confirmed' }, 'a'); assert.equal((await mine('u'))[0].seat, 'B-12');
+});
+test('old legal drafts are updated, edited ones are left alone', async () => {
+  const { store } = make(); const { terms, oldDrafts } = await import('../src/legal.mjs'); const { createHash } = await import('node:crypto');
+  const old = terms.bodyEn.replace(/\n\n## Comments\n[^\n]*/, ''); assert.ok(createHash('sha256').update(old).digest('hex').startsWith(oldDrafts.terms.bodyEn));
+  await store.put({ pk: 'SETTINGS', sk: 'main', posts: [] }); await store.put({ pk: 'PAGE', sk: 'terms', bodyEn: old, bodyBn: 'আমাদের' });
+  const app = createApp({ store, auth: async () => null, config: {} }); const p = (await app({ method: 'GET', path: '/site' })).body.pages.terms; assert.equal(p.bodyEn, terms.bodyEn); assert.equal(p.bodyBn, 'আমাদের');
 });

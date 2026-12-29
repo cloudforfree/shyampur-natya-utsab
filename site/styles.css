@@ -51,6 +51,11 @@ nav.menu{display:flex;gap:8px;padding-top:10px;position:relative}
 .choice{display:block;width:100%;padding:14px 16px;border:1px solid var(--edge);border-radius:12px;background:var(--card);color:var(--ink);text-align:left;font:inherit;cursor:pointer}.choice b{display:block;font-size:19px;font-weight:600}.choice[aria-pressed=true]{background:var(--gold);color:var(--on-gold)}
 .notice{padding:18px;border:1px solid #8a6a2f;border-radius:12px;font-size:17px}
 
+/* login, likes and comments */
+.tools{flex-wrap:nowrap;gap:8px}.choose{display:grid;grid-template-columns:1fr 1fr;gap:8px}.choose [aria-current]{background:var(--gold);color:var(--on-gold)}
+.like svg{fill:none}.like[aria-pressed=true]{background:none;color:var(--gold-text);border-color:var(--gold)}.like[aria-pressed=true] svg{fill:currentColor}
+.said{padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.tag{border:1px solid #8a6a2f;border-radius:99px;padding:1px 10px;font-size:13px;color:var(--gold-text)}.under{padding-top:8px}
+
 /* forms */
 .field{display:flex;flex-direction:column;gap:6px;min-width:0}.row>.field{flex:1 1 220px}.field>span{font-weight:500}
 input,select,textarea{width:100%;min-height:48px;padding:10px 14px;border:1px solid #7a6a58;border-radius:10px;background:var(--bg);color:var(--ink);font:400 16px/1.4 'Hind Siliguri',sans-serif}textarea{min-height:110px;resize:vertical}
@@ -68,5 +73,6 @@ footer{border-top:1px solid var(--line)}.tabs{background:var(--deep)}.tabs div{d
 @media (min-width:600px){.shows{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}.show:only-child{grid-column:auto;flex-direction:column}.show:only-child img{width:100%}.hero .btn{width:auto}.brand{font-size:24px}}
 @media (min-width:900px){main{padding:40px 24px 64px}.bar{padding-inline:24px}.day{grid-template-columns:180px 1fr;padding-top:24px;border-top:1px solid var(--line)}.day>h3{border:0}.shows{grid-template-columns:repeat(3,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:48px}.admin{grid-template-columns:200px minmax(0,1fr)}.side{flex-direction:column;flex-wrap:nowrap}.side a{background:none}}
 @media (prefers-reduced-motion:no-preference){.btn,.pill,.show{transition:background-color .15s}}
+@media (max-width:599px){.door span{display:none}.door{padding:0 11px}}
 @media (max-width:379px){.pill{padding:0 7px;font-size:15px}nav.menu{gap:6px}.item.more{flex-basis:44px}}
 .card>h2+div{margin-top:12px}
