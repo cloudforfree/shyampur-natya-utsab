@@ -1,6 +1,6 @@
 import { $, api, auth, dates, day, html, lang, loginError, mem, num, raw, say, setConfig, started, t, time, toast } from './lib.js';
 
-const app = { data: null, config: null, me: null, back: null }; export { app };
+const app = { data: null, config: null, me: null }; export { app };
 const page = $('#page');
 const arrow = raw('<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>');
 const bars = raw('<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>');
@@ -78,27 +78,29 @@ const openAsk = (id) => {
 };
 
 /* ---- likes and comments: under a play, a gallery photo and a festival year ---- */
-const likeButton = (key) => { const on = !!app.me?.likes.includes(key); return html`<button class="btn line sm like" data-like="${key}" aria-pressed="${String(on)}">${heart}<span>${t('লাইক', 'Like')}</span><b>${num(app.data.likes[key]?.likes ?? 0)}</b></button>`; };
+// Without a login, a random number on this device stands for the visitor.
+let guestId = null;
+const guest = () => { guestId ??= mem.get('guest') ?? crypto.randomUUID(); mem.set('guest', guestId); return guestId; };
+let liked = null;
+const myLikes = () => app.me?.likes ?? (liked ??= mem.get('liked') ?? []);
+const likeButton = (key) => { const on = myLikes().includes(key); return html`<button class="btn line sm like" data-like="${key}" aria-pressed="${String(on)}">${heart}<span>${t('লাইক', 'Like')}</span><b>${num(app.data.likes[key]?.likes ?? 0)}</b></button>`; };
 const ago = (iso) => day(new Date(Date.parse(iso) + 19_800_000).toISOString());
 const talk = (key) => html`<section class="card stack talk" data-talk="${key}"><div class="row between"><h2>${t('মন্তব্য', 'Comments')}</h2>${likeButton(key)}</div><div data-said aria-live="polite"><p class="dim">${t('আসছে…', 'Loading…')}</p></div>
-  ${app.data.settings.commentsOpen && (app.me ? html`<form class="stack s" data-form="comment" data-on="${key}" novalidate>${field(t('আপনার মন্তব্য', 'Your comment'), html`<textarea name="text" maxlength="600" required></textarea>`)}<p class="error" role="alert" hidden></p><div class="row"><button class="btn sm">${t('মন্তব্য পাঠান', 'Send comment')}</button></div>${!app.me.admin && html`<p class="small dim">${t('অ্যাডমিন দেখে অনুমোদন করলে সবাই দেখতে পাবেন। আপনার নাম দেখানো হবে, ইমেল নয়।', 'It appears once an admin approves it. Your name is shown, your email is not.')}</p>`}</form>`
-    : html`<p class="soft"><a href="/login" data-back>${t('লগইন বা সাইন আপ করে', 'Log in or sign up')}</a>${t(' মন্তব্য লিখুন।', ' to write a comment.')}</p>`)}</section>`;
+  ${app.data.settings.commentsOpen && html`<form class="stack s" data-form="comment" data-on="${key}" novalidate>${!app.me && html`${field(t('নাম', 'Name'), html`<input name="name" required maxlength="80" autocomplete="name" value="${mem.get('name') ?? ''}" placeholder="${t('আপনার নাম', 'Your name')}">`)}<input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" hidden>`}${field(t('আপনার মন্তব্য', 'Your comment'), html`<textarea name="text" maxlength="600" required></textarea>`)}<p class="error" role="alert" hidden></p><div class="row"><button class="btn sm">${t('মন্তব্য পাঠান', 'Send comment')}</button></div>${!app.me?.admin && html`<p class="small dim">${app.data.settings.checkComments ? t('অ্যাডমিন দেখে অনুমোদন করলে মন্তব্যটি নামসহ দেখা যাবে।', 'Your comment appears with your name once an admin approves it.') : t('মন্তব্যটি নামসহ সবাই দেখতে পাবেন। ফোন নম্বর বা ব্যক্তিগত তথ্য লিখবেন না।', 'Everyone can see your comment and name. Please do not write phone numbers or private details.')}</p>`}</form>`}</section>`;
 const fillTalk = async () => {
   const box = $('[data-talk]', page); if (!box) return; const said = $('[data-said]', box);
   try {
     const list = await api('GET', `/talk/${box.dataset.talk}`);
-    said.innerHTML = html`${list.length ? list.map((c) => html`<div class="said"><div><b>${c.name || t('আয়োজক', 'Organiser')}</b>${c.team && html` <span class="tag">${t('আয়োজক', 'Organiser')}</span>`} <span class="dim small">${ago(c.at)}</span></div><p class="pre soft">${c.text}</p></div>`) : html`<p class="dim">${t('এখনও কোনো মন্তব্য নেই।', 'No comments yet.')}</p>`}`;
+    said.innerHTML = html`${list.length ? list.map((c) => html`<div class="said"><div><b>${c.name || t('আয়োজক', 'Organiser')}</b>${c.team && html` <span class="tag">${t('আয়োজক', 'Organiser')}</span>`} <span class="dim small">${ago(c.at)}</span></div><p class="pre soft">${c.text}</p>${app.me?.admin && html`<button class="btn line sm" data-remove="${c.id}">${t('মন্তব্য সরান', 'Remove comment')}</button>`}</div>`) : html`<p class="dim">${t('এখনও কোনো মন্তব্য নেই।', 'No comments yet.')}</p>`}`;
   } catch { said.innerHTML = html`<p class="dim">${t('মন্তব্য আনা গেল না।', 'The comments did not load.')}</p>`; }
 };
 const like = async (b) => {
-  const key = b.dataset.like; if (!app.me) { app.back = location.pathname; toast(t('লাইক দিতে লগইন করুন।', 'Please log in to like this.')); return go('/login'); }
-  b.disabled = true;
+  const key = b.dataset.like; const was = myLikes(); b.disabled = true;
   try {
-    const r = await api('PUT', `/my/likes/${key}`, { on: !app.me.likes.includes(key) });
-    app.me.likes = app.me.likes.filter((k) => k !== key).concat(r.on ? [key] : []); app.data.likes[key] = { comments: 0, ...app.data.likes[key], likes: r.likes };
-    b.setAttribute('aria-pressed', String(r.on)); $('b', b).textContent = num(r.likes);
-  } catch (e) { if (e.status === 401) { forget(); app.back = location.pathname; return go('/login'); } toast(formError(e.message)); } finally { b.disabled = false; }
-  return undefined;
+    const r = await api('PUT', `/likes/${key}`, { on: !was.includes(key), guest: guest() }); const list = was.filter((k) => k !== key).concat(r.on ? [key] : []);
+    if (app.me) app.me.likes = list; else { liked = list; mem.set('liked', list); }
+    app.data.likes[key] = { comments: 0, ...app.data.likes[key], likes: r.likes }; b.setAttribute('aria-pressed', String(r.on)); $('b', b).textContent = num(r.likes);
+  } catch (e) { toast(formError(e.message)); } finally { b.disabled = false; }
 };
 
 /* ---- pages ---- */
@@ -165,7 +167,7 @@ const views = {
     const part = (h, b) => html`<div class="line-item"><div><h3>${h}</h3><div class="soft pre">${b}</div></div></div>`;
     return html`<div class="narrow stack"><div class="stack s"><h1>${t('যোগাযোগ', 'Contact us')}</h1><p class="soft">${t('টিকিট বা অনুষ্ঠান নিয়ে প্রশ্ন থাকলে আমাদের জানান।', 'Get in touch with any question about tickets or the programme.')}</p></div>
     ${p.phone && html`<a class="btn" href="tel:${p.phone.replace(/[^\d+]/g, '')}">${t('ফোন করুন', 'Call us')}: ${p.phone}</a>`}${wa && html`<a class="btn line" href="https://wa.me/${wa.length === 10 ? `91${wa}` : wa}" target="_blank" rel="noopener">WhatsApp</a>`}
-    <div>${say(p, 'hours') && part(t('কখন ফোন করবেন', 'Calling hours'), say(p, 'hours'))}${part(t('টিকিট বাতিল', 'Cancelling a ticket'), say(p, 'cancel') || t('এ বছর টিকিট বাতিল করতে ফোন করুন। অ্যাডমিন বাতিল করে দেবেন।', 'This year, please phone us to cancel. An admin will cancel it for you.'))}${p.email && part(t('ইমেল', 'Email'), html`<a href="mailto:${p.email}">${p.email}</a>`)}
+    <div>${say(p, 'hours') && part(t('কখন ফোন করবেন', 'Calling hours'), say(p, 'hours'))}${p.email && part(t('ইমেল', 'Email'), html`<a href="mailto:${p.email}">${p.email}</a>`)}
     ${part(t('উৎসবের মঞ্চ', 'Festival venue'), html`${venue}<br><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(app.data.pages.home.venueEn ?? venue)}" target="_blank" rel="noopener">${t('ম্যাপে দেখুন', 'See it on the map')}</a>`)}</div></div>`;
   },
   legal(k) {
@@ -201,7 +203,7 @@ export const postName = (posts, id) => (POSTS[id] ? t(...POSTS[id]) : say(posts.
 export const render = async ({ keepScroll = false } = {}) => {
   const [, name = '', arg] = location.pathname.split('/').map(decodeURIComponent); document.title = brand();
   $('dialog')?.close(); document.documentElement.lang = lang.now; step = {}; header(); footer();
-  if (name === 'admin') { if (!app.me) { app.back = null; return go('/login', true); } if (!app.me.admin) return go('/account', true); page.innerHTML = html`<p>Loading…</p>`; const admin = await import('./admin.js').catch(() => null); return !admin ? sorry() : admin.openAdmin(page, arg || 'overview'); }
+  if (name === 'admin') { if (!app.me) return go('/login', true); if (!app.me.admin) return go('/account', true); page.innerHTML = html`<p>Loading…</p>`; const admin = await import('./admin.js').catch(() => null); return !admin ? sorry() : admin.openAdmin(page, arg || 'overview'); }
   if (name === 'account' && !app.me) return go('/login', true);
   if (['login', 'signup'].includes(name) && app.me) return go(door()[0], true);
   if (name === 'account') await reloadMe();
@@ -234,7 +236,7 @@ document.addEventListener('click', (e) => {
   if (at('[data-out]')) { forget(); go('/', true); return; }
   if ((el = at('[data-drop]'))) { if (confirm(t('মন্তব্যটি মুছে দেবেন?', 'Delete this comment?'))) { el.disabled = true; api('DELETE', `/my/comments/${el.dataset.drop}`).then(() => render({ keepScroll: true })).catch((err) => { el.disabled = false; toast(formError(err.message)); }); } return; }
   if (at('[data-resend]')) { const f = at('form'); auth.resend(step.email).then(() => toast(codeSent())).catch((err) => fail(f, loginError(err))); return; }
-  if (at('[data-back]')) app.back = location.pathname;
+  if ((el = at('[data-remove]'))) { if (confirm(t('মন্তব্যটি সরিয়ে দেবেন?', 'Remove this comment?'))) { el.disabled = true; api('DELETE', `/admin/comments/${el.dataset.remove}`).then(() => { toast(t('মন্তব্য সরানো হয়েছে।', 'Comment removed.')); return fillTalk(); }).catch((err) => { el.disabled = false; toast(formError(err.message)); }); } return; }
   if (at('[data-forgot]')) return forgot(at('form'));
   el = at('a[href^="/"]'); if (el && !el.target && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) { e.preventDefault(); go(el.getAttribute('href')).then(() => page.focus({ preventScroll: true })); }
 });
@@ -250,7 +252,7 @@ document.addEventListener('submit', async (e) => {
   try {
     if (kind === 'login') await login(form, v);
     else if (kind === 'signup') await signUp(form, v);
-    else if (kind === 'comment') { const c = await api('POST', '/my/comments', { on: form.dataset.on, text: v.text }); form.reset(); toast(c.status === 'approved' ? t('মন্তব্য দেখানো হচ্ছে।', 'Your comment is live.') : t('ধন্যবাদ! অনুমোদনের পরে মন্তব্যটি দেখা যাবে।', 'Thank you! Your comment will appear once it is approved.')); await fillTalk(); }
+    else if (kind === 'comment') { const c = await api('POST', '/comments', { on: form.dataset.on, text: v.text, name: v.name, website: v.website, guest: guest() }); if (v.name) mem.set('name', v.name.trim()); form.text.value = ''; toast(c.status === 'approved' ? t('মন্তব্য দেখানো হচ্ছে।', 'Your comment is live.') : t('ধন্যবাদ! অনুমোদনের পরে মন্তব্যটি দেখা যাবে।', 'Thank you! Your comment will appear once it is approved.')); await fillTalk(); }
     else {
       await api('POST', kind === 'request' ? '/requests' : '/offers', v);
       const done = document.createElement('div'); done.className = 'notice'; done.tabIndex = -1;
@@ -263,7 +265,7 @@ document.addEventListener('submit', async (e) => {
 /* ---- login steps ---- */
 const showStep = (form, ...on) => form.querySelectorAll('[data-step]').forEach((d) => { d.hidden = !on.includes(d.dataset.step); });
 const codeSent = () => t('ইমেলে কোড পাঠানো হয়েছে।', 'We have emailed you a code.');
-const enter = async () => { await reloadMe(); if (!app.me) { forget(); throw new Error('Error'); } await reload(); const to = app.back ?? door()[0]; app.back = null; await go(to); };
+const enter = async () => { await reloadMe(); if (!app.me) { forget(); throw new Error('Error'); } await reload(); await go(door()[0]); };
 const askCode = (form, email, password) => { step = { confirm: true, email, password }; showStep(form, 'code'); form.querySelectorAll('[data-step=who] input').forEach((i) => { i.required = false; }); $('button.full', form).textContent = t('কোড যাচাই করুন', 'Check the code'); form.code.focus(); toast(codeSent()); };
 const signUp = async (form, v) => {
   if (step.confirm) { const { email, password } = step; await auth.confirm(email, v.code.trim()); await auth.signIn(email, password); return enter(); }
