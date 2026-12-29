@@ -61,7 +61,7 @@ test('test site is open to visitors, but its admin area is not', async () => {
 });
 test('every admin route needs an admin', async () => {
   const { call } = make();
-  for (const x of ['GET /admin/me', 'PUT /admin/settings', 'POST /admin/posts', 'PUT /admin/test-site', 'PUT /admin/pages/home', 'PUT /admin/years/2028', 'POST /admin/shows', 'PUT /admin/shows/a', 'DELETE /admin/shows/a', 'POST /admin/photos', 'DELETE /admin/photos/a', 'PUT /admin/team/new', 'POST /admin/team/a/up', 'DELETE /admin/team/a', 'POST /admin/upload', 'GET /admin/requests', 'GET /admin/offers', 'GET /admin/people', 'POST /admin/people', 'POST /admin/people/remove', 'GET /admin/notify', 'POST /admin/notify', 'POST /admin/notify/confirm', 'POST /admin/notify/remove', 'PUT /admin/shows/a/requests', 'GET /admin/comments', 'PUT /admin/comments/a', 'DELETE /admin/comments/a'])
+  for (const x of ['GET /admin/me', 'PUT /admin/settings', 'POST /admin/posts', 'PUT /admin/test-site', 'PUT /admin/pages/home', 'PUT /admin/years/2028', 'POST /admin/shows', 'PUT /admin/shows/a', 'DELETE /admin/shows/a', 'POST /admin/photos', 'DELETE /admin/photos/a', 'PUT /admin/team/new', 'POST /admin/team/a/up', 'DELETE /admin/team/a', 'POST /admin/upload', 'GET /admin/requests', 'GET /admin/offers', 'GET /admin/people', 'POST /admin/people', 'POST /admin/people/remove', 'GET /admin/notify', 'POST /admin/notify', 'POST /admin/notify/confirm', 'POST /admin/notify/remove', 'PUT /admin/shows/a/requests', 'PUT /admin/years/2027/sponsor', 'GET /admin/comments', 'PUT /admin/comments/a', 'DELETE /admin/comments/a'])
     for (const who of [undefined, 'u']) assert.equal((await call(x, x.startsWith('GET') ? null : {}, who)).status, 401, x);
 });
 test('only the super admin manages admins', async () => {
@@ -184,4 +184,14 @@ test('ticket requests are emailed to confirmed addresses that the super admin ch
   mails.splice(0); assert.equal((await list())[0].state, 'stopped'); await call('POST /admin/notify', { email: 'desk@x.in' }, 's'); await call('POST /admin/notify/remove', { email: 'desk@x.in' }, 's'); assert.equal((await list()).length, 0);
   mails[0].state = 'on'; await call('POST /requests', ask); assert.equal(sent().length, 1); await call('POST /admin/notify', { email: 'b@x.in' }, 's'); await call('POST /requests', ask); assert.ok(calls.some((c) => c[0] === 'unsubscribe' && c[1] === 'desk@x.in')); assert.equal(sent().length, 1);
   assert.equal((await call('POST /admin/notify/confirm', { link: 'hello' }, 's')).status, 400); await call('POST /admin/notify/confirm', { link: `https://sns.ap-south-1.amazonaws.com/confirmation.html?TopicArn=x&Token=${'ab12'.repeat(40)}&Endpoint=b@x.in` }, 's'); assert.deepEqual(calls.at(-1), ['confirm', 'ab12'.repeat(40)]);
+});
+test('each year has its own "Powered by", and saving the year text keeps it', async () => {
+  const { call } = make(); const year = async (y) => (await call('GET /site')).body.years.find((x) => x.year === y); assert.match((await year('2027')).sponsorEn, /Sebabrata/); assert.equal((await year('2026')).sponsorBn, undefined);
+  assert.equal((await call('PUT /admin/years/2027/sponsor', { sponsorBn: 'নতুন', sponsorEn: 'New', sponsorLogo: '/media/a.jpg' }, 'a')).status, 200); await call('PUT /admin/years/2027', { aboutBn: 'x', published: true }, 'a');
+  const y = await year('2027'); assert.equal(y.sponsorEn, 'New'); assert.equal(y.sponsorLogo, '/media/a.jpg'); assert.equal(y.aboutBn, 'x');
+  assert.equal((await call('PUT /admin/years/2031/sponsor', {}, 'a')).status, 404); assert.equal((await call('PUT /admin/years/2027/sponsor', { sponsorLogo: 'https://x/y.jpg' }, 'a')).status, 400);
+});
+test('a sponsor that admins changed on the old Home form moves to 2027', async () => {
+  const { store } = make(); await store.put({ pk: 'SETTINGS', sk: 'main', posts: [] }); await store.put({ pk: 'PAGE', sk: 'home', sponsorBn: 'ক', sponsorEn: 'K' }); await store.put({ pk: 'YEAR', sk: '2027', year: '2027', published: true, editionBn: 'চ' });
+  const app = createApp({ store, auth: async () => null, config: {} }); const y = (await app({ method: 'GET', path: '/site' })).body.years[0]; assert.equal(y.sponsorEn, 'K'); assert.equal(y.sponsorLogo, '/assets/sponsor.jpg'); assert.equal(y.editionBn, 'চ');
 });

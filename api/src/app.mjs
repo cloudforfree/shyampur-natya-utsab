@@ -31,9 +31,13 @@ export const createApp = ({ store, auth, media, people, notify, testSite, config
       for (const [k, old] of Object.entries(marks)) if (p && old.includes(createHash('sha256').update(p[k] ?? '').digest('hex').slice(0, 16))) { p[k] = seed.pages[name][k]; changed = true; }
       if (changed) await store.put(p);
     }
-    // "Fourth year" used to be typed on the Home page; it now belongs to its festival year.
+    // "Fourth year" and "Powered by" used to be typed on the Home page; they now belong to their festival year.
     const [home, y27] = [await store.get('PAGE', 'home'), await store.get('YEAR', '2027')];
-    if (y27 && y27.editionBn === undefined && home?.editionBn) await store.put({ ...y27, editionBn: home.editionBn, editionEn: home.editionEn ?? '' });
+    if (y27) {
+      const moved = { ...(y27.editionBn === undefined && home?.editionBn && { editionBn: home.editionBn, editionEn: home.editionEn ?? '' }),
+        ...(y27.sponsorBn === undefined && home?.sponsorBn !== undefined && { ...Object.fromEntries(['sponsorBn', 'sponsorEn', 'sponsorAddressBn', 'sponsorAddressEn'].map((k) => [k, home[k] ?? ''])), sponsorLogo: '/assets/sponsor.jpg' }) };
+      if (Object.keys(moved).length) await store.put({ ...y27, ...moved });
+    }
     seeded = true;
   };
   const settings = async () => strip(await store.get('SETTINGS', 'main'));
@@ -184,8 +188,13 @@ export const createApp = ({ store, auth, media, people, notify, testSite, config
     },
     'PUT /admin/pages/:id': async ({ id, body }) => { const p = r.page(id, body); await store.put({ pk: 'PAGE', sk: id, ...p }); return p; },
     'PUT /admin/years/:id': async ({ id, body }) => {
-      const y = { year: r.year(id), editionBn: r.text(body.editionBn, 80, 'Which year (Bangla)'), editionEn: r.text(body.editionEn, 80, 'Which year (English)'), aboutBn: r.text(body.aboutBn, 2000, 'About (Bangla)'), aboutEn: r.text(body.aboutEn, 2000, 'About (English)'), published: body.published !== false };
+      const y = { ...strip(await store.get('YEAR', r.year(id)) ?? {}), year: r.year(id), editionBn: r.text(body.editionBn, 80, 'Which year (Bangla)'), editionEn: r.text(body.editionEn, 80, 'Which year (English)'), aboutBn: r.text(body.aboutBn, 2000, 'About (Bangla)'), aboutEn: r.text(body.aboutEn, 2000, 'About (English)'), published: body.published !== false };
       await store.put({ pk: 'YEAR', sk: y.year, ...y }); return y;
+    },
+    'PUT /admin/years/:id/sponsor': async ({ id, body }) => {
+      const y = await store.get('YEAR', r.year(id)); if (!y) throw new Bad('Not found', 404);
+      Object.assign(y, { sponsorBn: r.text(body.sponsorBn, 200, 'Name (Bangla)'), sponsorEn: r.text(body.sponsorEn, 200, 'Name (English)'), sponsorAddressBn: r.text(body.sponsorAddressBn, 300, 'Address (Bangla)'), sponsorAddressEn: r.text(body.sponsorAddressEn, 300, 'Address (English)'), sponsorLogo: r.image(body.sponsorLogo) });
+      await store.put(y); return strip(y);
     },
     'POST /admin/shows': async ({ body }) => {
       const s = await readShow(body);

@@ -4,9 +4,14 @@ const app = { data: null, config: null, me: null }; export { app };
 const page = $('#page');
 const arrow = raw('<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>');
 const bars = raw('<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>');
-const play = raw('<span class="play"><svg width="26" height="26" viewBox="0 0 24 24" fill="#1a1410" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg></span>');
+const play = raw('<span class="play"><svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg></span>');
 const heart = raw('<svg width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5C5 15.5 3 12 3 8.8A4.8 4.8 0 0 1 12 6.6a4.8 4.8 0 0 1 9 2.2c0 3.2-2 6.7-9 11.7z"/></svg>');
 const face = raw('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4-6.5 8-6.5s7 2 8 6.5"/></svg>');
+const sun = raw('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1l2.1-2.1M17 7l2.1-2.1"/></svg>');
+const moon = raw('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>');
+// Light or dark is kept on the device, so it needs no login.
+const isLight = () => document.documentElement.dataset.mode === 'light';
+const paintBar = () => { $('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(); };
 // The same place shows Log in / Sign up, My account, or Admin area, depending on who is here.
 const door = () => (!app.me ? ['/login', t('লগইন / সাইন আপ', 'Log in / Sign up')] : app.me.admin ? ['/admin', t('অ্যাডমিন পাতা', 'Admin area')] : ['/account', t('আমার অ্যাকাউন্ট', 'My account')]);
 const soon = () => html`<p class="notice">${t('শীঘ্রই আসছে।', 'Coming soon.')}</p>`;
@@ -23,7 +28,7 @@ const item = (m, i) => html`<div class="item">${m.years
   : html`<a class="pill ${isHere(m.to) && 'here'}" href="${m.to}" ${isHere(m.to) ? raw('aria-current="page"') : ''}>${m.label}</a>`}</div>`;
 
 const header = () => {
-  $('#top').innerHTML = html`<div class="bar"><div class="brandrow"><a class="brand" href="/">${brand()}</a><div class="row tools">${app.data && html`<a class="btn line sm door" href="${door()[0]}" aria-label="${door()[1]}">${face}<span>${door()[1]}</span></a>`}<button class="btn line sm" data-lang>${t('EN', 'বাংলা')}</button></div></div>${app.data && html`<nav class="menu" aria-label="${t('মেনু', 'Menu')}"></nav>`}</div>`;
+  $('#top').innerHTML = html`<div class="bar"><div class="brandrow"><a class="brand" href="/">${brand()}</a><div class="row tools">${app.data && html`<a class="btn line sm door" href="${door()[0]}" aria-label="${door()[1]}">${face}<span>${door()[1]}</span></a>`}<button class="btn line sm mode" data-mode-switch aria-label="${isLight() ? t('গাঢ় রং', 'Dark mode') : t('হালকা রং', 'Light mode')}">${isLight() ? moon : sun}</button><button class="btn line sm" data-lang>${t('EN', 'বাংলা')}</button></div></div>${app.data && html`<nav class="menu" aria-label="${t('মেনু', 'Menu')}"></nav>`}</div>`;
   fit();
 };
 let shown = '';
@@ -43,9 +48,10 @@ const closeMenus = (except) => document.querySelectorAll('[data-open]').forEach(
 new ResizeObserver(() => fit(false)).observe($('#top')); document.fonts?.ready.then(() => fit(false));
 
 const footer = () => {
-  const h = app.data?.pages.home;
+  // Each festival year has its own "Powered by". Until this year's is saved, the last one stays.
+  const h = app.data?.years.find((y) => y.year <= current() && y.sponsorBn !== undefined);
   $('#foot').innerHTML = html`${app.data && html`<nav class="tabs" aria-label="${t('আরও তথ্য', 'More information')}"><div>${[['/journey', t('আমাদের কথা', 'About us')], ['/contact', t('যোগাযোগ', 'Contact us')], ['/support', t('সহায়তা', 'Support')]].map(([to, l]) => html`<a href="${to}" ${isHere(to) ? raw('aria-current="page"') : ''}>${l}</a>`)}</div></nav>
-  <div class="power">${say(h, 'sponsor') && html`<div class="who"><img src="/assets/sponsor.jpg" alt=""><div><div class="small dim">Powered by</div><div>${say(h, 'sponsor')}</div></div></div><div class="small dim">${say(h, 'sponsorAddress')}</div>`}
+  <div class="power">${say(h, 'sponsor') && html`<div class="who">${h.sponsorLogo && html`<img src="${h.sponsorLogo}" alt="">`}<div><div class="small dim">Powered by</div><div>${say(h, 'sponsor')}</div></div></div><div class="small dim">${say(h, 'sponsorAddress')}</div>`}
   <div class="small dim">${t('এখন পর্যন্ত ওয়েবসাইট দেখেছেন: ', 'Visitors so far: ')}<b class="gold">${num(app.data.visitors)}</b>${t(' জন', '')}</div>
   <div class="row small"><a href="/privacy">${t('গোপনীয়তা নীতি', 'Privacy policy')}</a><a href="/terms">${t('শর্তাবলী', 'Terms and conditions')}</a></div><a class="small" href="${door()[0]}">${door()[1]}</a></div>`}`;
 };
@@ -234,6 +240,7 @@ document.addEventListener('click', (e) => {
   if ((el = at('dialog')) && (at('[data-close]') || e.target === el || at('a'))) el.close();
   if ((el = at('[data-showform]'))) { el.hidden = true; el.nextElementSibling.hidden = false; el.nextElementSibling.scrollIntoView({ block: 'nearest' }); $('[name=name]', el.nextElementSibling).focus(); return; }
   if ((el = at('[data-kind]'))) { const f = el.closest('form'); f.querySelectorAll('[data-kind]').forEach((b) => b.setAttribute('aria-pressed', String(b === el))); f.kind.value = el.dataset.kind; return; }
+  if (at('[data-mode-switch]')) { const light = !isLight(); if (light) document.documentElement.dataset.mode = 'light'; else delete document.documentElement.dataset.mode; mem.set('mode', light ? 'light' : null); paintBar(); header(); $('[data-mode-switch]').focus(); return; }
   if ((el = at('[data-like]'))) { like(el); return; }
   if (at('[data-out]')) { forget(); go('/', true); return; }
   if ((el = at('[data-drop]'))) { if (confirm(t('মন্তব্যটি মুছে দেবেন?', 'Delete this comment?'))) { el.disabled = true; api('DELETE', `/my/comments/${el.dataset.drop}`).then(() => render({ keepScroll: true })).catch((err) => { el.disabled = false; toast(formError(err.message)); }); } return; }
@@ -290,6 +297,7 @@ const forgot = async (form) => {
 };
 
 /* ---- start ---- */
+paintBar();
 const sorry = () => { page.innerHTML = html`<div class="narrow stack"><h1>${t('ওয়েবসাইট খোলা গেল না', 'The website did not open')}</h1><p>${t('ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'Check your connection and try again.')}</p><a class="btn" href="${location.pathname}" target="_self">${t('আবার চেষ্টা', 'Try again')}</a></div>`; };
 // Not awaited here: admin.js needs this file to have finished, so waiting for it at this level would never end.
 (async () => {
