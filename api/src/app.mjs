@@ -87,30 +87,58 @@ export const createApp = ({ store, auth, media, people, notify, testSite, config
     return { ours, subs: subs.filter((x) => keep.has(x.email)) };
   };
   const receivers = async () => { const { ours, subs } = await subscribers(); return ours.map(({ email }) => ({ email, state: ['on', 'waiting'].find((k) => subs.some((x) => x.email === email && x.state === k)) ?? 'stopped' })); };
-  const tell = async (show, q) => {
-    if (!(await store.list('NOTIFY')).length || !(await subscribers()).subs.some((x) => x.state === 'on')) return;
+  const whenBn = (show) => {
     const bn = (v) => String(v).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[d]); const [, y, mo, d, h, mi] = show.startsAt.match(/^(\d+)-(\d+)-(\d+)T(\d+):(\d+)/).map(Number);
     const part = h < 4 ? 'রাত' : h < 6 ? 'ভোর' : h < 12 ? 'সকাল' : h < 15 ? 'দুপুর' : h < 17 ? 'বিকেল' : h < 20 ? 'সন্ধ্যা' : 'রাত';
-    const when = bn(`${d} ${['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'][mo - 1]} ${y}, ${part} ${h % 12 || 12}টা${mi ? ` ${String(mi).padStart(2, '0')}` : ''}`);
-    const test = config.environment === 'test' ? '[TEST] ' : '';
-    await notify.send(`${test}টিকিটের অনুরোধ: ${show.titleBn.slice(0, 60)}`, `${test}নমস্কার,
+    return bn(`${d} ${['জানুয়ারি', 'ফেব্রুয়ারি', 'মার্চ', 'এপ্রিল', 'মে', 'জুন', 'জুলাই', 'আগস্ট', 'সেপ্টেম্বর', 'অক্টোবর', 'নভেম্বর', 'ডিসেম্বর'][mo - 1]} ${y}, ${part} ${h % 12 || 12}টা${mi ? ` ${String(mi).padStart(2, '0')}` : ''}`);
+  };
+  /** An email to everyone the super admin chose. True if there was anybody to send it to. */
+  const toAdmins = async (subject, body) => {
+    if (!(await store.list('NOTIFY')).length || !(await subscribers()).subs.some((x) => x.state === 'on')) return false;
+    const test = config.environment === 'test' ? '[TEST] ' : ''; await notify.send(test + subject, test + body); return true;
+  };
+  /** What an organiser sends to a visitor. It never mentions a seat number. */
+  const forVisitor = (q, show, home) => {
+    if (!show) return `নমস্কার ${q.name}। শ্যামপুর নাট্য উৎসব থেকে বলছি।`;
+    const what = q.status === 'confirmed' ? `"${show.titleBn}" নাটকের জন্য আপনার টিকিট নিশ্চিত হয়েছে।` : `"${show.titleBn}" নাটকের টিকিটের জন্য আপনার অনুরোধ আমরা পেয়েছি। আয়োজকরা আপনার সঙ্গে যোগাযোগ করবেন।`;
+    return `নমস্কার ${q.name}।\n\n${what}\n\nকবে: ${whenBn(show)}\nকোথায়: ${show.venueBn || home?.venueBn || ''}\n\nআসতে না পারলে দয়া করে ফোনে জানাবেন।\nশ্যামপুর নাট্য উৎসব`;
+  };
+  const tell = async (show, q) => {
+    await toAdmins(`টিকিটের অনুরোধ: ${show.titleBn.slice(0, 60)}`, `নমস্কার,
 
 শ্যামপুর নাট্য উৎসবের ওয়েবসাইট থেকে একটি নতুন টিকিটের অনুরোধ এসেছে।
 
 নাটক: ${show.titleBn}
-কবে: ${when}
+কবে: ${whenBn(show)}
 
 নাম: ${q.name}
 ফোন: ${q.phone}
+ইমেল: ${q.email || 'লেখেননি'}
 এলাকা: ${q.area || 'লেখেননি'}
 
 এবার কী করবেন
 ১. এই নম্বরে ফোন করে কথা বলুন।
-২. ওয়েবসাইটের অ্যাডমিন পাতায় "Ticket requests" খুলে টিকিট নিশ্চিত করুন।
+২. ওয়েবসাইটের অ্যাডমিন পাতায় "Ticket requests" খুলে Confirmed বেছে Submit করুন।
 
 এই ইমেলের উত্তর দিলে কেউ পাবেন না।
 শ্যামপুর নাট্য উৎসব`);
   };
+  // Until the festival has its own sending address, an automatic email can only go to the admins, not to the visitor.
+  const tellConfirmed = (show, q, message) => toAdmins(`টিকিট নিশ্চিত: ${show.titleBn.slice(0, 60)}`, `নমস্কার,
+
+নিচের টিকিটটি নিশ্চিত করা হয়েছে (${q.by})।
+
+নাম: ${q.name}
+ফোন: ${q.phone}
+ইমেল: ${q.email || 'লেখেননি'}
+
+দর্শককে WhatsApp, SMS বা ইমেলে এই বার্তাটি পাঠান। অ্যাডমিন পাতায় এক চাপেই পাঠানো যায়।
+
+----------
+${message}
+----------
+
+এই ইমেলের উত্তর দিলে কেউ পাবেন না।`);
 
   const routes = {
     'GET /config': async () => ({ environment: config.environment, authUrl: config.authUrl, clientId: config.clientId }),
@@ -119,7 +147,7 @@ export const createApp = ({ store, auth, media, people, notify, testSite, config
 
     'POST /requests': async ({ body, ip, user }) => {
       if (body.website) return { ok: true }; // hidden field that only robots fill in
-      const item = { name: r.text(body.name, 80, 'name', true), phone: r.phone(body.phone), area: r.text(body.area, 120, 'area') };
+      const item = { name: r.text(body.name, 80, 'name', true), phone: r.phone(body.phone), email: body.email ? r.email(body.email) : '', area: r.text(body.area, 120, 'area') };
       const show = await store.get('SHOW', r.id(body.show));
       if (!show) throw new Bad('Not found', 404);
       if (Date.parse(show.startsAt) + r.GRACE <= now()) throw new Bad('started', 409);
@@ -192,6 +220,14 @@ export const createApp = ({ store, auth, media, people, notify, testSite, config
       if (s.posts.length >= 60) throw new Bad('Too many posts');
       s.posts.push({ id: `post-${randomUUID().slice(0, 8)}`, ...post }); await store.put({ pk: 'SETTINGS', sk: 'main', ...s }); return s;
     },
+    // The icons appear on every page as soon as a link is saved; an empty box takes that icon away.
+    'PUT /admin/social': async ({ body }) => { const s = await settings(); s.social = { facebook: r.social('facebook', body.facebook), youtube: r.social('youtube', body.youtube) }; await store.put({ pk: 'SETTINGS', sk: 'main', ...s }); return s.social; },
+    // Organisers' mobiles. After asking for a ticket, a visitor can send WhatsApp or SMS to them, so everyone can see these.
+    'POST /admin/phones': async ({ body }) => {
+      const s = await settings(); const p = { name: r.text(body.name, 60, 'Name', true), phone: r.phone(body.phone) }; const others = (s.phones ?? []).filter((x) => x.phone !== p.phone);
+      if (others.length >= 5) throw new Bad('Five numbers at most'); s.phones = [...others, p]; await store.put({ pk: 'SETTINGS', sk: 'main', ...s }); return s.phones;
+    },
+    'POST /admin/phones/remove': async ({ body }) => { const s = await settings(); s.phones = (s.phones ?? []).filter((x) => x.phone !== body.phone); await store.put({ pk: 'SETTINGS', sk: 'main', ...s }); return s.phones; },
     'POST /admin/categories': async ({ body }) => {
       const s = await settings(); const c = { nameBn: r.text(body.nameBn, 60, 'Category (Bangla)', true), nameEn: r.text(body.nameEn, 60, 'Category (English)', true) }; s.categories ??= [];
       const same = s.categories.find((x) => x.nameBn === c.nameBn && x.nameEn === c.nameEn); if (same) return same;
@@ -269,11 +305,18 @@ export const createApp = ({ store, auth, media, people, notify, testSite, config
       const key = `media/${randomUUID()}.${type.slice(6)}`; return { file: `/${key}`, url: await media.place(key, type, size) };
     },
 
-    'GET /admin/requests': async () => (await store.list('REQUEST')).reverse().map(strip),
+    'GET /admin/requests': async () => {
+      const [all, shows, home] = await Promise.all([store.list('REQUEST'), store.list('SHOW'), store.get('PAGE', 'home')]);
+      return all.reverse().map((q) => ({ ...strip(q), message: forVisitor(q, shows.find((x) => x.id === q.show), home) }));
+    },
     'PUT /admin/requests/:id': async ({ id, body, user }) => {
       const q = await store.get('REQUEST', r.id(id)); if (!q) throw new Bad('Not found', 404);
-      if (body.status !== undefined) q.status = r.oneOf(body.status, r.REQUEST_STATUS, 'Status');
-      q.by = user.email; await store.put(q); return strip(q);
+      // A button that opens WhatsApp, SMS or email was pressed. Whether the message was really sent is known only to that phone.
+      if (body.told !== undefined) { q.told = { ...q.told, [r.oneOf(body.told, ['whatsapp', 'sms', 'email'], 'Way')]: new Date(now()).toISOString() }; await store.put(q); return strip(q); }
+      const before = q.status; q.status = r.oneOf(body.status, r.REQUEST_STATUS, 'Status'); q.by = user.email; if (q.status !== before) q.told = {}; await store.put(q);
+      const show = await store.get('SHOW', q.show); const message = forVisitor(q, show, await store.get('PAGE', 'home'));
+      const mailed = q.status === 'confirmed' && before !== 'confirmed' && !!show && await tellConfirmed(show, q, message).catch((e) => { console.error('confirmation email failed', e.name); return false; });
+      return { ...strip(q), message, mailed };
     },
     'DELETE /admin/requests/:id': async ({ id }) => { await store.del('REQUEST', r.id(id)); return { ok: true }; }, // someone phoned to say they are not coming
     'GET /admin/offers': async () => (await store.list('OFFER')).reverse().map(strip),

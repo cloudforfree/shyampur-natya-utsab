@@ -55,11 +55,18 @@ const fit = (force = true) => {
 const closeMenus = (except) => document.querySelectorAll('[data-open]').forEach((b) => { if (b !== except && !b.nextElementSibling.contains(except)) { b.setAttribute('aria-expanded', 'false'); b.nextElementSibling.hidden = true; } });
 new ResizeObserver(() => fit(false)).observe($('#top')); document.fonts?.ready.then(() => fit(false));
 
+/* Icons: Simple Icons (CC0). They show only when an admin has saved the link. */
+const SOCIAL = { facebook: ['Facebook', '<path d="M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z"/>'], youtube: ['YouTube', '<path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>'] };
+const social = (big) => {
+  const all = Object.entries(SOCIAL).filter(([k]) => app.data.settings.social?.[k]); if (!all.length) return '';
+  return html`<div class="social">${all.map(([k, [name, path]]) => html`<a class="${big ? 'btn line' : ''}" href="${app.data.settings.social[k]}" target="_blank" rel="noopener" ${big ? '' : raw(`aria-label="${name}"`)}>${raw(`<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${path}</svg>`)}${big && name}</a>`)}</div>`;
+};
 const footer = () => {
   // Each festival year has its own "Powered by". Until this year's is saved, the last one stays.
   const h = app.data?.years.find((y) => y.year <= current() && y.sponsorBn !== undefined);
   $('#foot').innerHTML = html`${app.data && html`<nav class="tabs" aria-label="${t('আরও তথ্য', 'More information')}"><div>${[['/journey', t('আমাদের কথা', 'About us')], ['/contact', t('যোগাযোগ', 'Contact us')], ['/support', t('সহায়তা', 'Support')]].map(([to, l]) => html`<a href="${to}" ${isHere(to) ? raw('aria-current="page"') : ''}>${l}</a>`)}</div></nav>
   <div class="power">${say(h, 'sponsor') && html`<div class="who">${h.sponsorLogo && html`<img src="${h.sponsorLogo}" alt="">`}<div><div class="small dim">Powered by</div><div>${say(h, 'sponsor')}</div></div></div><div class="small dim">${say(h, 'sponsorAddress')}</div>`}
+  ${social()}
   <div class="small dim">${t('এখন পর্যন্ত ওয়েবসাইট দেখেছেন: ', 'Visitors so far: ')}<b class="gold">${num(app.data.visitors)}</b>${t(' জন', '')}</div>
   <div class="row small"><a href="/privacy">${t('গোপনীয়তা নীতি', 'Privacy policy')}</a><a href="/terms">${t('শর্তাবলী', 'Terms and conditions')}</a></div><a class="small" href="${door()[0]}">${door()[1]}</a></div>`}`;
 };
@@ -70,7 +77,7 @@ const canAsk = (s) => !s.closed && !started(s);
 // Also last festival's remaining dramas, once next year's are added.
 const canAskNow = () => app.data.shows.filter((s) => app.data.years.some((y) => y.year === s.year) && canAsk(s));
 const askButton = (s, cls) => canAsk(s) && html`<button class="btn ${cls}" data-askfor="${s.id}" aria-label="${t('টিকিট নিতে আগ্রহী', 'Request tickets')}: ${say(s, 'title')}">${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</button>`;
-const card = (s) => html`<div class="show"><a href="/show/${s.id}">${poster(s)}<span class="t"><b>${say(s, 'title')}</b><span class="dim">${say(s, 'group')}</span><span class="gold">${time(s.startsAt)}</span></span></a>${askButton(s, 'sm')}</div>`;
+const card = (s) => html`<div class="show"><a href="/show/${s.id}">${poster(s)}<span class="t"><b>${say(s, 'title')}</b><span class="dim">${say(s, 'group')}</span><span class="gold">${day(s.startsAt)}<br>${time(s.startsAt)}</span></span></a>${askButton(s, 'sm')}</div>`;
 const isFilm = (p) => !!(p.video || p.file);
 /** Photos first, then videos, each under its own heading. A part with nothing in it is left out. */
 const inTwo = (list, draw) => [[t('ছবি', 'Photos'), list.filter((p) => !isFilm(p))], [t('ভিডিও', 'Videos'), list.filter(isFilm)]].filter(([, part]) => part.length).map(([name, part]) => html`<section class="stack"><h2>${name}</h2>${draw(part)}</section>`);
@@ -91,8 +98,15 @@ const field = (label, input) => html`<label class="field"><span>${label}</span>$
 const trap = html`<label class="trap" aria-hidden="true">Website<input name="website" tabindex="-1" autocomplete="off"></label>`;
 const contactFields = () => html`${field(t('নাম', 'Name'), html`<input name="name" required maxlength="80" autocomplete="name" placeholder="${t('আপনার নাম', 'Your name')}" value="${app.me?.name ?? ''}">`)}${field(t('ফোন নম্বর', 'Phone number'), html`<input name="phone" required type="tel" inputmode="tel" autocomplete="tel" maxlength="20" value="${app.me?.requests[0]?.phone ?? ''}" placeholder="${t('১০ সংখ্যার মোবাইল নম্বর', '10-digit mobile number')}">`)}`;
 const agree = () => html`<p class="small dim">${t('জমা দিলে আপনি আমাদের ', 'By sending this you agree to our ')}<a href="/terms">${t('শর্তাবলী', 'terms')}</a>${t(' মেনে নিচ্ছেন। ', '. ')}<a href="/privacy">${t('গোপনীয়তা নীতি', 'Privacy policy')}</a></p>`;
-const requestForm = (select) => html`<form class="card stack" data-form="request" novalidate><h2>${t('আপনার তথ্য দিন', 'Your details')}</h2>${select}${contactFields()}${field(t('ঠিকানা / এলাকা', 'Address / area'), html`<input name="area" maxlength="120" placeholder="${t('যেমন: বানেশ্বরপুর, শ্যামপুর', 'e.g. Baneswarpur, Shyampur')}">`)}${trap}<p class="error" role="alert" hidden></p><button class="btn full">${t('জমা দিন', 'Send')}</button><p class="small dim">${t('আপনার নম্বর শুধু টিকিটের যোগাযোগের জন্য ব্যবহার হবে।', 'Your number is used only to contact you about tickets.')}</p>${agree()}</form>`;
-const formError = (m) => ({ phone: t('ঠিক ১০ সংখ্যার মোবাইল নম্বর দিন।', 'Please enter a 10-digit Indian mobile number.'), 'name is required': t('আপনার নাম লিখুন।', 'Please enter your name.'), started: t('এই নাটকের টিকিট নেওয়ার সময় শেষ। নাটক শুরু হয়ে গেছে।', 'Tickets for this play have closed. The show has started.'), closed: t('এই নাটকের টিকিটের অনুরোধ এখন বন্ধ আছে।', 'Ticket requests for this play are closed for now.'), 'all-closed': t('টিকিটের অনুরোধ এখন বন্ধ আছে।', 'Ticket requests are closed for now.'), 'comment is required': t('মন্তব্য লিখুন।', 'Please write a comment.'), 'comments-closed': t('মন্তব্য এখন বন্ধ আছে।', 'Comments are closed for now.'), login: t('আবার লগইন করুন।', 'Please log in again.'), 'slow-down': t('অনেকগুলি অনুরোধ এসেছে। একটু পরে আবার করুন।', 'Too many requests. Please try again in a few minutes.') })[m] ?? t('পাঠানো গেল না। ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'That did not send. Check your connection and try again.');
+const requestForm = (select) => html`<form class="card stack" data-form="request" novalidate><h2>${t('আপনার তথ্য দিন', 'Your details')}</h2>${select}${contactFields()}${field(t('ইমেল (না দিলেও চলবে)', 'Email (optional)'), html`<input name="email" type="email" autocomplete="email" maxlength="200" value="${app.me?.email ?? ''}">`)}${field(t('ঠিকানা / এলাকা', 'Address / area'), html`<input name="area" maxlength="120" placeholder="${t('যেমন: বানেশ্বরপুর, শ্যামপুর', 'e.g. Baneswarpur, Shyampur')}">`)}${trap}<p class="error" role="alert" hidden></p><button class="btn full">${t('জমা দিন', 'Send')}</button><p class="small dim">${t('আপনার নম্বর ও ইমেল শুধু টিকিটের যোগাযোগের জন্য ব্যবহার হবে।', 'Your number and email are used only to contact you about tickets.')}</p>${agree()}</form>`;
+const formError = (m) => ({ 'Email is not valid': t('ইমেল ঠিকানাটি ঠিক নয়।', 'That email address is not right.'), phone: t('ঠিক ১০ সংখ্যার মোবাইল নম্বর দিন।', 'Please enter a 10-digit Indian mobile number.'), 'name is required': t('আপনার নাম লিখুন।', 'Please enter your name.'), started: t('এই নাটকের টিকিট নেওয়ার সময় শেষ। নাটক শুরু হয়ে গেছে।', 'Tickets for this play have closed. The show has started.'), closed: t('এই নাটকের টিকিটের অনুরোধ এখন বন্ধ আছে।', 'Ticket requests for this play are closed for now.'), 'all-closed': t('টিকিটের অনুরোধ এখন বন্ধ আছে।', 'Ticket requests are closed for now.'), 'comment is required': t('মন্তব্য লিখুন।', 'Please write a comment.'), 'comments-closed': t('মন্তব্য এখন বন্ধ আছে।', 'Comments are closed for now.'), login: t('আবার লগইন করুন।', 'Please log in again.'), 'slow-down': t('অনেকগুলি অনুরোধ এসেছে। একটু পরে আবার করুন।', 'Too many requests. Please try again in a few minutes.') })[m] ?? t('পাঠানো গেল না। ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'That did not send. Check your connection and try again.');
+
+/** After a ticket request: WhatsApp or SMS to the organisers, from the visitor's own phone, with the details filled in. */
+const tellOrganisers = (v) => {
+  const list = app.data.settings.phones ?? []; if (!list.length) return ''; const s = app.data.shows.find((x) => x.id === v.show);
+  const m = encodeURIComponent(`নমস্কার। "${s.titleBn}" নাটকের টিকিটের জন্য ওয়েবসাইটে অনুরোধ পাঠিয়েছি।\n\nনাম: ${v.name.trim()}\nফোন: ${v.phone.trim()}${v.area?.trim() ? `\nএলাকা: ${v.area.trim()}` : ''}`);
+  return html`<div class="stack s tell"><p>${t('চাইলে আয়োজকদের এখনই জানিয়ে দিন। বার্তা লেখা আছে, শুধু পাঠিয়ে দিন।', 'If you like, tell the organisers now. The message is written; just press send.')}</p>${list.map((p) => html`<div class="row"><b class="grow">${p.name}</b><a class="btn sm" href="https://wa.me/91${p.phone}?text=${m}" target="_blank" rel="noopener">WhatsApp</a><a class="btn line sm" href="sms:+91${p.phone}?&body=${m}">SMS</a></div>`)}</div>`;
+};
 
 // The ticket form for one drama, opened from the button under it.
 const openAsk = (id) => {
@@ -146,7 +160,7 @@ const views = {
       : html`<div data-ask><button class="btn full" data-showform>${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</button><div hidden>${requestForm(html`<input type="hidden" name="show" value="${s.id}">`)}</div></div>`;
     document.title = `${say(s, 'title')} | ${brand()}`;
     return html`<div class="stack"><a href="/archive/${s.year}">← ${t('সব নাটক', 'All plays')}</a><div class="two">${s.poster ? html`<img class="poster" src="${s.poster}" alt="${t(`${say(s, 'title')} নাটকের পোস্টার`, `${say(s, 'title')} poster`)}">` : ''}
-    <div class="stack"><div><h1>${say(s, 'title')}</h1><p class="dim">${say(s, 'group')}</p></div><dl class="facts"><dt>${t('তারিখ', 'Date')}</dt><dd>${day(s.startsAt)}</dd><dt>${t('সময়', 'Time')}</dt><dd>${time(s.startsAt)}</dd><dt>${t('স্থান', 'Venue')}</dt><dd>${venueOf(s)}</dd></dl>${paras(say(s, 'note'))}
+    <div class="stack"><div><h1>${say(s, 'title')}</h1><p class="dim">${say(s, 'group')}</p></div><dl class="facts">${[[t('রচনা', 'Writer'), say(s, 'writer')], [t('নির্দেশনা', 'Director'), say(s, 'director')]].filter(([, v]) => v).map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}<dt>${t('তারিখ', 'Date')}</dt><dd>${day(s.startsAt)}</dd><dt>${t('সময়', 'Time')}</dt><dd>${time(s.startsAt)}</dd><dt>${t('স্থান', 'Venue')}</dt><dd>${venueOf(s)}</dd></dl>${s.crew?.length > 0 && html`<section class="stack s"><h2>${t('কলাকুশলী', 'Cast and crew')}</h2><dl class="facts">${s.crew.map((c) => html`<dt>${say(c, 'post')}</dt><dd>${say(c, 'name')}</dd>`)}</dl></section>`}${paras(say(s, 'note'))}
     ${s.trailer && html`<section class="stack s"><h2>${t('ট্রেলার', 'Trailer')}</h2>${video(s.trailer, say(s, 'title'), s.poster)}</section>`}
     ${s.prices.length > 0 && html`<section class="card"><h2>${t('টিকিটের দাম', 'Ticket prices')}</h2><div>${s.prices.map((p) => html`<div class="price"><b>₹${num(p.price)}</b>${!plain && html`<span>${typeName(p.type)}</span>`}<span class="soft">${p.seats > 0 && html`${num(p.seats)} ${t('আসন', 'seats')}`}</span></div>`)}</div></section>`}${action}</div></div>${talk(`show-${s.id}`)}</div>`;
   },
@@ -191,7 +205,7 @@ const views = {
     const p = app.data.pages.contact; const venue = say(app.data.pages.home, 'venue'); const wa = (p.whatsapp ?? '').replace(/\D/g, '');
     const part = (h, b) => html`<div class="line-item"><div><h3>${h}</h3><div class="soft pre">${b}</div></div></div>`;
     return html`<div class="narrow stack"><div class="stack s"><h1>${t('যোগাযোগ', 'Contact us')}</h1><p class="soft">${t('টিকিট বা অনুষ্ঠান নিয়ে প্রশ্ন থাকলে আমাদের জানান।', 'Get in touch with any question about tickets or the programme.')}</p></div>
-    ${p.phone && html`<a class="btn" href="tel:${p.phone.replace(/[^\d+]/g, '')}">${t('ফোন করুন', 'Call us')}: ${p.phone}</a>`}${wa && html`<a class="btn line" href="https://wa.me/${wa.length === 10 ? `91${wa}` : wa}" target="_blank" rel="noopener">WhatsApp</a>`}
+    ${p.phone && html`<a class="btn" href="tel:${p.phone.replace(/[^\d+]/g, '')}">${t('ফোন করুন', 'Call us')}: ${p.phone}</a>`}${wa && html`<a class="btn line" href="https://wa.me/${wa.length === 10 ? `91${wa}` : wa}" target="_blank" rel="noopener">WhatsApp</a>`}${social(true)}
     <div>${say(p, 'hours') && part(t('কখন ফোন করবেন', 'Calling hours'), say(p, 'hours'))}${p.email && part(t('ইমেল', 'Email'), html`<a href="mailto:${p.email}">${p.email}</a>`)}
     ${part(t('উৎসবের মঞ্চ', 'Festival venue'), html`${venue}<br><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(app.data.pages.home.venueEn ?? venue)}" target="_blank" rel="noopener">${t('ম্যাপে দেখুন', 'See it on the map')}</a>`)}</div></div>`;
   },
@@ -257,7 +271,7 @@ document.addEventListener('click', (e) => {
   if (at('[data-lang]')) { lang.set(lang.now === 'bn' ? 'en' : 'bn'); render({ keepScroll: true }); return; }
   if ((el = at('[data-video]'))) { const f = document.createElement('div'); f.className = 'video'; f.innerHTML = html`<iframe src="https://www.youtube-nocookie.com/embed/${el.dataset.video}?autoplay=1" title="${el.getAttribute('aria-label')}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`; el.replaceWith(f); return; }
   if ((el = at('[data-askfor]'))) { openAsk(el.dataset.askfor); return; }
-  if ((el = at('dialog')) && (at('[data-close]') || e.target === el || at('a'))) el.close();
+  if ((el = at('dialog')) && (at('[data-close]') || e.target === el || (at('a') && !at('.tell')))) el.close();
   if ((el = at('[data-showform]'))) { el.hidden = true; el.nextElementSibling.hidden = false; el.nextElementSibling.scrollIntoView({ block: 'nearest' }); $('[name=name]', el.nextElementSibling).focus(); return; }
   if ((el = at('[data-kind]'))) { const f = el.closest('form'); f.querySelectorAll('[data-kind]').forEach((b) => b.setAttribute('aria-pressed', String(b === el))); f.kind.value = el.dataset.kind; return; }
   if ((el = at('[data-setlook]'))) { setLook(el.dataset.setlook, isLight() ? 'light' : 'dark'); return; }
@@ -286,7 +300,7 @@ document.addEventListener('submit', async (e) => {
     else {
       await api('POST', kind === 'request' ? '/requests' : '/offers', v);
       const done = document.createElement('div'); done.className = 'notice'; done.tabIndex = -1;
-      done.innerHTML = html`<h2 class="gold">${t('ধন্যবাদ! আপনার কথা পেয়েছি।', 'Thank you! We have your details.')}</h2><p>${kind === 'request' ? t('আয়োজকরা ফোন করে টিকিটের কথা জানাবেন।', 'The organisers will phone you about your ticket.') : t('আয়োজকরা আপনাকে ফোন করবেন।', 'The organisers will call you.')}</p>`;
+      done.innerHTML = html`<h2 class="gold">${t('ধন্যবাদ! আপনার কথা পেয়েছি।', 'Thank you! We have your details.')}</h2><p>${kind === 'request' ? t('আয়োজকরা ফোন করে টিকিটের কথা জানাবেন।', 'The organisers will phone you about your ticket.') : t('আয়োজকরা আপনাকে ফোন করবেন।', 'The organisers will call you.')}</p>${kind === 'request' && tellOrganisers(v)}`;
       form.replaceWith(done); done.focus();
     }
   } catch (err) { fail(form, ['login', 'signup'].includes(kind) ? loginError(err) : formError(err.message)); } finally { button.disabled = false; }

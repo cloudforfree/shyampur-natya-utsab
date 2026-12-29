@@ -68,6 +68,16 @@ export const youtube = (v) => {
   if (!m) throw new Bad('That is not a YouTube link');
   return m[1];
 };
+/** The festival's own Facebook page or YouTube channel. Tracking bits at the end of a copied link are dropped. */
+const SOCIAL = { facebook: ['Facebook', /^((www|m|web)\.)?(facebook\.com|fb\.com|fb\.me)$/], youtube: ['YouTube', /^((www|m)\.)?youtube\.com$/] };
+export const social = (kind, v) => {
+  const [name, hosts] = SOCIAL[kind]; const s = text(v, 300, `${name} link`); if (!s) return '';
+  let u; try { u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`); } catch { throw new Bad(`That is not a ${name} link`); }
+  if (kind === 'youtube' && (/^\/(watch|shorts|live|embed|playlist)\b/.test(u.pathname) || u.hostname === 'youtu.be')) throw new Bad('That is one video. Use the link of the YouTube channel');
+  if (!hosts.test(u.hostname) || u.port || u.username || u.pathname === '/') throw new Bad(`That is not a ${name} page link`);
+  const id = kind === 'facebook' && u.pathname === '/profile.php' ? u.searchParams.get('id') : null; if (u.pathname === '/profile.php' && !/^\d+$/.test(id ?? '')) throw new Bad(`That is not a ${name} page link`);
+  return `https://${/^(m|web)\./.test(u.hostname) ? u.hostname.replace(/^(m|web)\./, 'www.') : u.hostname}${u.pathname}${id ? `?id=${id}` : ''}`;
+};
 export const startsAt = (v) => {
   const s = String(v ?? '');
   if (!/^\d{4}-\d\d-\d\dT\d\d:\d\d(:00)?(\+05:30)?$/.test(s)) throw new Bad('Date and time is not valid');
@@ -79,6 +89,12 @@ export const startsAt = (v) => {
 export const show = (b, types = PRICE_TYPES) => ({
   year: startsAt(b.startsAt).slice(0, 4), titleBn: text(b.titleBn, 120, 'Drama name (Bangla)', true), titleEn: text(b.titleEn, 120, 'Drama name (English)', true),
   groupBn: text(b.groupBn, 120, 'Group (Bangla)'), groupEn: text(b.groupEn, 120, 'Group (English)'), startsAt: startsAt(b.startsAt),
+  writerBn: text(b.writerBn, 120, 'Writer (Bangla)'), writerEn: text(b.writerEn, 120, 'Writer (English)'), directorBn: text(b.directorBn, 120, 'Director (Bangla)'), directorEn: text(b.directorEn, 120, 'Director (English)'),
+  // anyone else: a post and a name, each in at least one language
+  crew: (Array.isArray(b.crew) ? b.crew : []).slice(0, 40).map((c) => {
+    const p = Object.fromEntries(both('post', 'name').map((k) => [k, text(c?.[k], 120, 'Post or name')]));
+    if ((p.postBn || p.postEn) && (p.nameBn || p.nameEn)) return p; throw new Bad('Each extra person needs a post and a name');
+  }),
   venueBn: text(b.venueBn, 200, 'Venue (Bangla)'), venueEn: text(b.venueEn, 200, 'Venue (English)'),
   noteBn: text(b.noteBn, 600, 'Note (Bangla)'), noteEn: text(b.noteEn, 600, 'Note (English)'), poster: image(b.poster), trailer: youtube(b.trailer),
   prices: (Array.isArray(b.prices) ? b.prices : []).slice(0, 20).map((p) => ({
