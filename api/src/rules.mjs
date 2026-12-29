@@ -79,6 +79,12 @@ export const startsAt = (v) => {
 export const show = (b, types = PRICE_TYPES) => ({
   year: startsAt(b.startsAt).slice(0, 4), titleBn: text(b.titleBn, 120, 'Drama name (Bangla)', true), titleEn: text(b.titleEn, 120, 'Drama name (English)', true),
   groupBn: text(b.groupBn, 120, 'Group (Bangla)'), groupEn: text(b.groupEn, 120, 'Group (English)'), startsAt: startsAt(b.startsAt),
+  writerBn: text(b.writerBn, 120, 'Writer (Bangla)'), writerEn: text(b.writerEn, 120, 'Writer (English)'), directorBn: text(b.directorBn, 120, 'Director (Bangla)'), directorEn: text(b.directorEn, 120, 'Director (English)'),
+  // anyone else: a post and a name, each in at least one language
+  crew: (Array.isArray(b.crew) ? b.crew : []).slice(0, 40).map((c) => {
+    const p = Object.fromEntries(both('post', 'name').map((k) => [k, text(c?.[k], 120, 'Post or name')]));
+    if ((p.postBn || p.postEn) && (p.nameBn || p.nameEn)) return p; throw new Bad('Each extra person needs a post and a name');
+  }),
   venueBn: text(b.venueBn, 200, 'Venue (Bangla)'), venueEn: text(b.venueEn, 200, 'Venue (English)'),
   noteBn: text(b.noteBn, 600, 'Note (Bangla)'), noteEn: text(b.noteEn, 600, 'Note (English)'), poster: image(b.poster), trailer: youtube(b.trailer),
   prices: (Array.isArray(b.prices) ? b.prices : []).slice(0, 20).map((p) => ({

@@ -61,7 +61,7 @@ test('test site is open to visitors, but its admin area is not', async () => {
 });
 test('every admin route needs an admin', async () => {
   const { call } = make();
-  for (const x of ['GET /admin/me', 'GET /admin/test-site', 'PUT /admin/settings', 'POST /admin/posts', 'PUT /admin/test-site', 'PUT /admin/pages/home', 'PUT /admin/years/2028', 'POST /admin/shows', 'PUT /admin/shows/a', 'DELETE /admin/shows/a', 'POST /admin/photos', 'DELETE /admin/photos/a', 'PUT /admin/team/new', 'POST /admin/team/a/up', 'DELETE /admin/team/a', 'POST /admin/upload', 'POST /admin/upload/video', 'DELETE /admin/requests/a', 'GET /admin/requests', 'GET /admin/offers', 'GET /admin/people', 'POST /admin/people', 'POST /admin/people/remove', 'GET /admin/notify', 'POST /admin/notify', 'POST /admin/notify/confirm', 'POST /admin/notify/remove', 'PUT /admin/shows/a/requests', 'PUT /admin/years/2027/sponsor', 'GET /admin/comments', 'PUT /admin/comments/a', 'DELETE /admin/comments/a'])
+  for (const x of ['GET /admin/me', 'GET /admin/test-site', 'PUT /admin/settings', 'POST /admin/posts', 'PUT /admin/test-site', 'PUT /admin/pages/home', 'PUT /admin/years/2028', 'POST /admin/shows', 'PUT /admin/shows/a', 'DELETE /admin/shows/a', 'POST /admin/photos', 'DELETE /admin/photos/a', 'PUT /admin/team/new', 'POST /admin/team/a/up', 'DELETE /admin/team/a', 'POST /admin/upload', 'POST /admin/upload/video', 'POST /admin/phones', 'POST /admin/phones/remove', 'DELETE /admin/requests/a', 'GET /admin/requests', 'GET /admin/offers', 'GET /admin/people', 'POST /admin/people', 'POST /admin/people/remove', 'GET /admin/notify', 'POST /admin/notify', 'POST /admin/notify/confirm', 'POST /admin/notify/remove', 'PUT /admin/shows/a/requests', 'PUT /admin/years/2027/sponsor', 'GET /admin/comments', 'PUT /admin/comments/a', 'DELETE /admin/comments/a'])
     for (const who of [undefined, 'u']) assert.equal((await call(x, x.startsWith('GET') ? null : {}, who)).status, 401, x);
 });
 test('only the super admin manages admins', async () => {
@@ -209,4 +209,23 @@ test('the one-time upload address is signed as Amazon documents it', async () =>
   const { presignPut } = await import('../src/presign.mjs'); // checked against Amazon's own library when it was written
   const url = presignPut({ bucket: 'snu-test-media-1', region: 'ap-south-1', key: 'media/a.mp4', type: 'video/mp4', size: 123, credentials: { accessKeyId: 'AKID', secretAccessKey: 'SECRET', sessionToken: 'a+b/c=' }, at: new Date('2027-01-01T00:00:00Z') });
   assert.equal(new URL(url).searchParams.get('X-Amz-SignedHeaders'), 'content-length;content-type;host'); assert.equal(new URL(url).searchParams.get('X-Amz-Signature'), '9838aa7af10a810014cfc95bfe1a1641b1a797bc87ac87823596c965edd97268');
+});
+test('confirming emails the admins once, with the message for the visitor', async () => {
+  const { call, calls, mails } = make(); const sent = () => calls.filter((c) => c[0] === 'mail'); await call('POST /admin/notify', { email: 'desk@x.in' }, 's'); mails[0].state = 'on';
+  assert.equal((await call('POST /requests', { ...ask, email: 'nope' })).body.error, 'Email is not valid'); await call('POST /requests', { ...ask, email: 'Rita@X.in' }); assert.ok(sent()[0][2].includes('rita@x.in')); const list = async () => (await call('GET /admin/requests', null, 'a')).body; const [q] = await list();
+  assert.equal(q.email, 'rita@x.in'); assert.ok(q.message.includes('অনুরোধ আমরা পেয়েছি')); const put = (b) => call(`PUT /admin/requests/${q.id}`, b, 'a');
+  assert.equal((await put({ status: 'called' })).body.mailed, false); assert.equal(sent().length, 1); const done = (await put({ status: 'confirmed' })).body; assert.equal(done.mailed, true); assert.ok(done.message.includes('নিশ্চিত হয়েছে') && done.message.includes('১১ জানুয়ারি ২০২৭') && !done.message.includes('আসন'));
+  assert.equal(sent().length, 2); assert.ok(sent()[1][1].startsWith('টিকিট নিশ্চিত') && sent()[1][2].includes(done.message)); assert.equal((await put({ status: 'confirmed' })).body.mailed, false); assert.equal(sent().length, 2);
+  await put({ told: 'whatsapp' }); assert.deepEqual(Object.keys((await list())[0].told), ['whatsapp']); assert.equal((await list())[0].status, 'confirmed'); assert.equal((await put({ told: 'pigeon' })).status, 400); assert.equal((await put({})).status, 400);
+  await put({ status: 'called' }); assert.deepEqual((await list())[0].told, {}); mails.broken = true; const b = (await put({ status: 'confirmed' })).body; assert.equal(b.status, 'confirmed'); assert.equal(b.mailed, false);
+});
+test('a drama has a writer, a director and any other people', async () => {
+  const { call } = make(); const add = (crew) => call('POST /admin/shows', { titleBn: 'ক', titleEn: 'K', startsAt: '2028-01-08T17:30', writerBn: 'লেখক', directorEn: 'Director', crew }, 'a');
+  const s = (await add([{ postBn: 'আলো', nameEn: 'X', evil: 1 }])).body; assert.equal(s.writerBn, 'লেখক'); assert.equal(s.directorEn, 'Director'); assert.deepEqual(s.crew, [{ postBn: 'আলো', postEn: '', nameBn: '', nameEn: 'X' }]);
+  for (const bad of [[{ postBn: 'আলো' }], [{ nameBn: 'X' }], [null]]) assert.equal((await add(bad)).status, 400); assert.deepEqual((await add(undefined)).body.crew, []);
+});
+test('admins choose the mobiles that visitors can WhatsApp', async () => {
+  const { call } = make(); const add = (phone, name = 'A') => call('POST /admin/phones', { name, phone }, 'a'); const seen = async () => (await call('GET /site')).body.settings.phones ?? []; assert.deepEqual(await seen(), []);
+  assert.equal((await add('123')).body.error, 'phone'); assert.equal((await add('9876543210', ' ')).status, 400); await add('+91 98765 43210'); await add('9876543210', 'B'); assert.deepEqual(await seen(), [{ name: 'B', phone: '9876543210' }]);
+  for (let i = 1; i < 5; i++) assert.equal((await add(`987654321${i}`)).status, 200); assert.equal((await add('9876543219')).status, 400); await call('POST /admin/phones/remove', { phone: '9876543210' }, 'a'); assert.equal((await seen()).length, 4);
 });

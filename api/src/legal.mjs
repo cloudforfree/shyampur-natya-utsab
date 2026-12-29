@@ -2,12 +2,12 @@
 // They describe what this website really does: if the code changes, change these too.
 export const privacy = {
   bodyBn: `## আমরা কী তথ্য নিই
-টিকিটের অনুরোধ পাঠালে আপনার নাম, ফোন নম্বর, এলাকা (লিখলে) আর কোন নাটক দেখতে চান। স্পনসর, অনুদান বা স্বেচ্ছাসেবার জন্য লিখলে আপনার নাম, ফোন নম্বর আর বার্তা। মন্তব্য করলে যে নাম লেখেন আর মন্তব্যটি।
+টিকিটের অনুরোধ পাঠালে আপনার নাম, ফোন নম্বর, ইমেল ও এলাকা (লিখলে) আর কোন নাটক দেখতে চান। স্পনসর, অনুদান বা স্বেচ্ছাসেবার জন্য লিখলে আপনার নাম, ফোন নম্বর আর বার্তা। মন্তব্য করলে যে নাম লেখেন আর মন্তব্যটি।
 
 অ্যাকাউন্ট খোলা বাধ্যতামূলক নয়। খুললে আপনার নাম, ইমেল আর পাসওয়ার্ড লাগে। পাসওয়ার্ড আমরা দেখতে পাই না।
 
 ## কেন নিই
-টিকিট বা আপনার প্রস্তাব নিয়ে ফোন, WhatsApp বা SMS-এ যোগাযোগ করতে, আর অ্যাকাউন্ট থাকলে আপনার অনুরোধ, লাইক ও মন্তব্য আপনাকে দেখাতে। আমরা আপনার তথ্য বিক্রি করি না, বিজ্ঞাপনের জন্যও ব্যবহার করি না।
+টিকিট বা আপনার প্রস্তাব নিয়ে ফোন, WhatsApp, SMS বা ইমেলে যোগাযোগ করতে, আর অ্যাকাউন্ট থাকলে আপনার অনুরোধ, লাইক ও মন্তব্য আপনাকে দেখাতে। আমরা আপনার তথ্য বিক্রি করি না, বিজ্ঞাপনের জন্যও ব্যবহার করি না।
 
 ## কারা দেখতে পান
 উৎসবের অ্যাডমিনরা, যাঁরা আপনাকে ফোন করবেন। টিকিটের অনুরোধ আয়োজকদের বেছে নেওয়া ইমেল ঠিকানাতেও যায়। তথ্য রাখা থাকে Amazon Web Services-এর মুম্বই অঞ্চলের সার্ভারে।
@@ -33,12 +33,12 @@ export const privacy = {
 ## আপনার অধিকার
 আপনার তথ্য দেখতে, ঠিক করতে বা মুছে দিতে চাইলে, কিংবা গ্যালারি থেকে নিজের ছবি সরাতে চাইলে যোগাযোগ পাতায় দেওয়া নম্বরে জানান।`,
   bodyEn: `## What we collect
-When you request a ticket: your name, phone number, area (if you give it) and the play you want to see. When you offer to sponsor, donate or volunteer: your name, phone number and message. When you comment: the name you type and your comment.
+When you request a ticket: your name, phone number, your email and area (if you give them) and the play you want to see. When you offer to sponsor, donate or volunteer: your name, phone number and message. When you comment: the name you type and your comment.
 
 You do not need an account. If you make one, we ask for your name, email and a password. We cannot see your password.
 
 ## Why we collect it
-To contact you by phone, WhatsApp or SMS about your ticket or your offer and, if you have an account, to show you your requests, likes and comments. We do not sell your details or use them for advertising.
+To contact you by phone, WhatsApp, SMS or email about your ticket or your offer and, if you have an account, to show you your requests, likes and comments. We do not sell your details or use them for advertising.
 
 ## Who can see it
 The festival admins who will call you. Ticket requests also go to the email addresses chosen by the organisers. Your details are stored on Amazon Web Services servers in the Mumbai region.
@@ -126,4 +126,4 @@ If these terms change, the new version will be on this page. If you have a quest
 };
 
 // Fingerprints of earlier drafts. A saved page that still matches is swapped for the new draft; one that an admin has edited is left alone.
-export const oldDrafts = {"privacy": {"bodyBn": ["5e541a819a852ad8", "03dd8276602cb1d2", "4d32cf51c87e35cf", "1f50af09b2f570f8", "346e7308634e8986", "6505a76af13433b4"], "bodyEn": ["1b53ff7546e1fd08", "54b061edc86008f0", "cf7bb3336946cc54", "34ffa3552321df99", "ea8656ee8eefa2d2", "16cd283425b91d63"]}, "terms": {"bodyBn": ["c18170718b7742d2", "2309af4d6d4a8f1f", "d08c599253da028c", "9098017d1698a602"], "bodyEn": ["9ce5e069a6147920", "b4bf5fabead51776", "310395b25a9fe62b", "fef0266f5eedab6c"]}};
+export const oldDrafts = {"privacy": {"bodyBn": ["5e541a819a852ad8", "03dd8276602cb1d2", "4d32cf51c87e35cf", "1f50af09b2f570f8", "346e7308634e8986", "6505a76af13433b4", "ab342df7150e1a8c"], "bodyEn": ["1b53ff7546e1fd08", "54b061edc86008f0", "cf7bb3336946cc54", "34ffa3552321df99", "ea8656ee8eefa2d2", "16cd283425b91d63", "5bb4563f6d75d583"]}, "terms": {"bodyBn": ["c18170718b7742d2", "2309af4d6d4a8f1f", "d08c599253da028c", "9098017d1698a602"], "bodyEn": ["9ce5e069a6147920", "b4bf5fabead51776", "310395b25a9fe62b", "fef0266f5eedab6c"]}};
