@@ -192,7 +192,7 @@ export const postName = (posts, id) => (POSTS[id] ? t(...POSTS[id]) : say(posts.
 export const render = async ({ keepScroll = false } = {}) => {
   const [, name = '', arg] = location.pathname.split('/').map(decodeURIComponent); document.title = brand();
   document.documentElement.lang = lang.now; step = {}; header(); footer();
-  if (name === 'admin') { if (!app.me) { app.back = null; return go('/login', true); } if (!app.me.admin) return go('/account', true); page.innerHTML = html`<p>Loading…</p>`; const { openAdmin } = await import('./admin.js'); return openAdmin(page, arg || 'overview'); }
+  if (name === 'admin') { if (!app.me) { app.back = null; return go('/login', true); } if (!app.me.admin) return go('/account', true); page.innerHTML = html`<p>Loading…</p>`; const admin = await import('./admin.js').catch(() => null); return !admin ? sorry() : admin.openAdmin(page, arg || 'overview'); }
   if (name === 'account' && !app.me) return go('/login', true);
   if (['login', 'signup'].includes(name) && app.me) return go(door()[0], true);
   if (name === 'account') await reloadMe();
@@ -275,9 +275,13 @@ const forgot = async (form) => {
 };
 
 /* ---- start ---- */
-try {
-  app.config = await api('GET', '/config'); setConfig(app.config); $('#ribbon').hidden = app.config.environment !== 'test';
-  await Promise.all([reload(), reloadMe()]);
-  await render();
-  if (app.config.environment === 'live' && !mem.get('seen')) { mem.set('seen', 1); api('POST', '/visit', {}).catch(() => {}); }
-} catch { header(); page.innerHTML = html`<div class="narrow stack"><h1>${t('ওয়েবসাইট খোলা গেল না', 'The website did not open')}</h1><p>${t('ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'Check your connection and try again.')}</p><a class="btn" href="${location.pathname}" target="_self">${t('আবার চেষ্টা', 'Try again')}</a></div>`; }
+const sorry = () => { page.innerHTML = html`<div class="narrow stack"><h1>${t('ওয়েবসাইট খোলা গেল না', 'The website did not open')}</h1><p>${t('ইন্টারনেট দেখে আবার চেষ্টা করুন।', 'Check your connection and try again.')}</p><a class="btn" href="${location.pathname}" target="_self">${t('আবার চেষ্টা', 'Try again')}</a></div>`; };
+// Not awaited here: admin.js needs this file to have finished, so waiting for it at this level would never end.
+(async () => {
+  try {
+    app.config = await api('GET', '/config'); setConfig(app.config); $('#ribbon').hidden = app.config.environment !== 'test';
+    await Promise.all([reload(), reloadMe()]);
+    await render();
+    if (app.config.environment === 'live' && !mem.get('seen')) { mem.set('seen', 1); api('POST', '/visit', {}).catch(() => {}); }
+  } catch { header(); sorry(); }
+})();
