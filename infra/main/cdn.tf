@@ -133,7 +133,7 @@ resource "aws_cloudfront_distribution" "main" {
   }
   viewer_certificate {
     cloudfront_default_certificate = !var.attach_domain
-    acm_certificate_arn            = var.attach_domain ? aws_acm_certificate_validation.main[0].certificate_arn : null
+    acm_certificate_arn            = var.attach_domain ? var.certificate_arn : null
     ssl_support_method             = var.attach_domain ? "sni-only" : null
     minimum_protocol_version       = var.attach_domain ? "TLSv1.2_2021" : "TLSv1"
   }

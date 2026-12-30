@@ -18,7 +18,7 @@ variable "other_account_id" {
 }
 
 # The workflow sets these three only when DOMAIN_NAME is set, ENABLE_DOMAIN is true
-# and GoDaddy already points at AWS. Live only: the test site keeps its CloudFront link. Otherwise the site stays on its CloudFront link.
+# and Amazon has issued the certificate. Live only: the test site keeps its CloudFront link. Otherwise the site stays on its CloudFront link.
 variable "attach_domain" {
   type    = bool
   default = false
@@ -29,7 +29,7 @@ variable "domain_name" {
   default = ""
 }
 
-variable "zone_id" {
+variable "certificate_arn" {
   type    = string
   default = ""
 }
