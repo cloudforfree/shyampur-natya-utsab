@@ -2,7 +2,7 @@ import { $, api, day, html, lang, raw, started, time, toast } from './lib.js';
 import { app, forget, go, postName, reload } from './app.js';
 
 let box; let me; let edit = {}; let tab;
-const TABS = [['overview', 'Overview'], ['programmes', 'Add Programmes'], ['gallery', 'Gallery'], ['team', 'Our team'], ['contact', 'Contact us'], ['pages', 'Page text'], ['sponsor', 'Powered by'], ['requests', 'Ticket requests'], ['offers', 'Offers of support'], ['comments', 'Comments']];
+const TABS = [['overview', 'Overview'], ['programmes', 'Add Programmes'], ['gallery', 'Gallery'], ['team', 'Our team'], ['contact', 'Contact us'], ['pages', 'Page text'], ['sponsor', 'Powered by'], ['song', 'Theme song'], ['requests', 'Ticket requests'], ['offers', 'Offers of support'], ['comments', 'Comments']];
 const sel = (on) => (on ? raw('selected') : '');
 const f = (label, name, value = '', more = '') => html`<label class="field"><span>${label}</span><input name="${name}" value="${value}" ${raw(more)}></label>`;
 const area = (label, name, value = '') => html`<label class="field"><span>${label}</span><textarea name="${name}" maxlength="4000">${value}</textarea></label>`;
@@ -78,6 +78,12 @@ const views = {
       ${!set && html`<p class="notice">Nothing saved for ${y.year} yet.${last ? ` Until you save, the website keeps showing the one from ${last.year}.` : ''}</p>`}
       <form class="card stack" data-save="sponsor"><h2>${y.year}</h2><div class="row" style="align-items:flex-start">${photo('Choose logo', 'sponsorLogo', y.sponsorLogo, 500)}<div class="stack grow" style="flex-basis:300px">${pair('Name', 'sponsor', y)}${pair('Address', 'sponsorAddress', y)}</div></div><p class="soft">Leave the names empty and save to show no sponsor for ${y.year}.</p>${err}<div><button class="btn">Publish</button></div></form>`;
   },
+  song() {
+    const years = held['/admin/years']; const y = years.find((x) => x.year === edit.year) ?? years[0]; edit.year = y.year;
+    return html`<h1>Theme song</h1><p class="soft">Visitors get a “Play the theme song” button on the home page. Each festival year has its own song, and the website plays the one for the newest programme. Without a song there is no button.</p><div class="row end">${yearSelect(years, y.year)}</div>
+      <div class="card stack"><h2>${y.year}</h2>${y.song ? html`<audio controls preload="none" src="${y.song}" style="width:100%"></audio>` : html`<p class="notice">No song for ${y.year} yet.</p>`}<div class="row"><label class="btn">${y.song ? 'Replace the song' : 'Upload a song'}<input type="file" accept=".mp3,.m4a,.wav,audio/*" hidden data-songfile></label>${y.song && act('Remove', 'removeSong', y.year)}</div>
+      <p class="soft">MP3, M4A or WAV, up to 20 MB. MP3 is best, because it opens fastest on phones. The song appears on the website as soon as it is uploaded. Please use only music that the festival is allowed to publish.</p></div>`;
+  },
   contact() {
     const p = app.data.pages.contact ?? {}; const s = app.data.settings;
     return html`<h1>Contact us</h1><p class="soft">Everything on the Contact us page. Whatever you leave empty is not shown. The venue there is the usual venue, under Page text, Home.</p>
@@ -109,7 +115,7 @@ const views = {
 };
 
 /* ---- opening a page: show at once what we already have, then fetch it again quietly ---- */
-const NEEDS = { overview: () => ['/admin/people', ...(me.superadmin ? ['/admin/notify'] : [])], programmes: () => ['/admin/years'], gallery: () => ['/admin/years'], sponsor: () => ['/admin/years'], requests: () => ['/admin/requests'], offers: () => ['/admin/offers'], comments: () => ['/admin/comments'] };
+const NEEDS = { overview: () => ['/admin/people', ...(me.superadmin ? ['/admin/notify'] : [])], programmes: () => ['/admin/years'], gallery: () => ['/admin/years'], sponsor: () => ['/admin/years'], song: () => ['/admin/years'], requests: () => ['/admin/requests'], offers: () => ['/admin/offers'], comments: () => ['/admin/comments'] };
 let held = {}; const asked = {}; let touched = false; let turn = 0;
 const needs = () => NEEDS[tab]?.() ?? [];
 const load = async (path) => { const n = asked[path] = (asked[path] ?? 0) + 1; const mine = held; const v = await api('GET', path); if (n === asked[path] && mine === held) held[path] = v; };
@@ -142,6 +148,19 @@ const saved = async (text = 'Saved') => { await Promise.all([reload(), loadAll(n
 // Photos are made smaller here first: quicker on a phone, and hidden location data is dropped.
 const sendJpeg = async (c) => (await api('POST', '/admin/upload', { data: c.toDataURL('image/jpeg', 0.85).split(',')[1] })).src;
 /* ---- videos: sent as they are if every phone can play them, otherwise converted here first ---- */
+/** Sends a file straight to the bucket, at the one-time address that the API gave. */
+const put = (url, file, type, what) => new Promise((ok, no) => {
+  const x = new XMLHttpRequest(); x.open('PUT', url); x.setRequestHeader('content-type', type); x.upload.onprogress = (e) => toast(`Uploading ${what}, ${Math.round((e.loaded / e.total) * 100)}%. Please keep this page open.`);
+  x.onload = () => (x.status === 200 ? ok() : no(new Error(`The ${what} did not upload (${x.status}). Please try again.`))); x.onerror = () => no(new Error('The connection broke. Please try again.')); x.send(file);
+});
+/** The type goes by the end of the name, because phones and computers name the same kind of file differently. */
+const uploadSong = async (file) => {
+  const type = { mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav' }[file.name.split('.').pop().toLowerCase()]; if (!type) throw new Error('Please choose an MP3, M4A or WAV file.');
+  if (file.size > 20 * MB) throw new Error('That file is larger than 20 MB. An MP3 of the same song is much smaller.');
+  const url = URL.createObjectURL(file); const a = new Audio();
+  try { await new Promise((ok, no) => { a.onloadedmetadata = ok; a.onerror = () => no(new Error('That song cannot be played here. Please save it as an MP3 and try again.')); a.src = url; }); } finally { a.removeAttribute('src'); URL.revokeObjectURL(url); }
+  const to = await api('POST', '/admin/upload/song', { type, size: file.size }); await put(to.url, file, type, 'song'); return to.file;
+};
 const MB = 1024 * 1024; const YOUTUBE = 'Please put it on YouTube and add the link.';
 const until = (el, name, seconds = 20) => new Promise((ok, no) => { el.addEventListener(name, ok, { once: true }); el.addEventListener('error', no, { once: true }); setTimeout(no, seconds * 1000); });
 /** Opens a video in this browser, or says why it cannot. */
@@ -185,10 +204,7 @@ const uploadVideo = async (file) => {
   } finally { close(); }
   const type = ready.type === 'video/webm' ? 'video/webm' : 'video/mp4';
   const { url, file: path } = await api('POST', '/admin/upload/video', { type, size: ready.size });
-  await new Promise((ok, no) => {
-    const x = new XMLHttpRequest(); x.open('PUT', url); x.setRequestHeader('content-type', type); x.upload.onprogress = (e) => toast(`Uploading video, ${Math.round((e.loaded / e.total) * 100)}%. Please keep this page open.`);
-    x.onload = () => (x.status === 200 ? ok() : no(new Error(`The video did not upload (${x.status}). Please try again.`))); x.onerror = () => no(new Error('The connection broke. Please try again.')); x.send(ready);
-  });
+  await put(url, ready, type, 'video');
   return { file: path, src: await sendJpeg(still) };
 };
 const upload = async (file, max) => {
@@ -234,6 +250,7 @@ const ACT = {
   addPrice: async () => { $('[data-prices]').insertAdjacentHTML('beforeend', priceRow()); touched = true; }, dropPrice: async (_, b) => { b.closest('[data-price]').remove(); touched = true; },
   up: async (id) => { await api('POST', `/admin/team/${id}/up`, {}); await saved('Moved'); }, page: async (id) => { edit.page = id; await draw(); },
   approve: async (id) => { await api('PUT', `/admin/comments/${id}`, { status: 'approved' }); await saved('Approved'); }, hide: async (id) => { await api('PUT', `/admin/comments/${id}`, { status: 'hidden' }); await saved('Hidden'); }, dropComment: async (id) => { if (sure('this comment')) { await api('DELETE', `/admin/comments/${id}`); await saved('Removed'); } },
+  removeSong: async (id) => { if (sure(id)) { await api('PUT', `/admin/years/${id}/song`, { song: '' }); await saved('Removed'); } },
   removePhone: async (id) => { if (sure(id)) { await api('POST', '/admin/phones/remove', { phone: id }); await saved('Removed'); } },
   removeRequest: async (id) => { if (sure('this request')) { await api('DELETE', `/admin/requests/${id}`); await saved('Removed'); } },
   called: async (id) => { await api('PUT', `/admin/offers/${id}`, { status: 'called' }); await load('/admin/offers'); await draw(); },
@@ -253,6 +270,7 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('change', (e) => {
   const el = e.target; if (!box?.contains(el)) return; const d = el.dataset;
+  if ('songfile' in d && el.files[0]) guard(async () => { const year = edit.year; const song = await uploadSong(el.files[0]); await api('PUT', `/admin/years/${year}/song`, { song }); await saved('Song published'); })();
   if ('pickyear' in d) { edit = { year: el.value }; guard(draw)(); }
   if (d.k === 'type') $('[data-newcat]', el.closest('[data-price]')).hidden = el.value !== 'new';
   if ('filter' in d) { edit.filter = el.value; guard(draw)(); }

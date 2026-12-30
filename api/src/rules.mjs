@@ -65,6 +65,9 @@ export const image = (v) => {
 /** A video file that an admin uploaded. */
 export const MAX_VIDEO = 200 * 1024 * 1024;
 export const videoFile = (v) => { const s = text(v, 200, 'Video'); if (s && !/^\/media\/[0-9a-f-]{36}\.(mp4|webm)$/.test(s)) throw new Bad('Video is not valid'); return s; };
+/** A theme song: one that an admin uploaded, or the first one, which comes with the website. */
+export const MAX_SONG = 20 * 1024 * 1024; export const SONG_TYPES = { 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/wav': 'wav' };
+export const songFile = (v) => { const s = text(v, 200, 'Song'); if (s && !/^\/media\/[0-9a-f-]{36}\.(mp3|m4a|wav)$/.test(s)) throw new Bad('Song is not valid'); return s; };
 /** Any usual YouTube link becomes its 11-character id. */
 export const youtube = (v) => {
   const s = text(v, 300, 'YouTube link');
