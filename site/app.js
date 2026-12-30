@@ -88,6 +88,19 @@ const typeTitle = (fromFull) => {
   };
   step();
 };
+/* The theme song of this year's festival. Browsers allow sound only after a tap, so there is a button on the home page.
+   It goes on while visitors look at other pages, where a small button stops it. */
+const song = document.createElement('audio'); song.id = 'song'; song.preload = 'none'; const mini = document.createElement('button'); mini.id = 'mini'; mini.className = 'btn sm'; mini.hidden = true; document.body.append(song, mini);
+const songNow = () => app.data?.years.find((y) => y.year === current())?.song;
+const paintSong = () => {
+  const on = !song.paused; const face = on ? raw('<span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>') : raw('<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg>');
+  const b = $('[data-song]'); if (b) b.innerHTML = html`${face}${on ? t('থিম সং থামান', 'Stop the theme song') : t('থিম সং শুনুন', 'Play the theme song')}`;
+  mini.hidden = !on || location.pathname === '/'; mini.innerHTML = html`${face}${t('থামান', 'Stop')}`; mini.setAttribute('aria-label', t('থিম সং থামান', 'Stop the theme song'));
+};
+const stopSong = () => { song.pause(); if (song.src) song.currentTime = 0; };
+const playSong = () => { const src = new URL(songNow(), location).href; if (song.src !== src) song.src = src; song.play().catch((e) => { if (e.name !== 'AbortError') toast(t('গানটি এখন চালানো যাচ্ছে না।', 'The song cannot be played right now.')); paintSong(); }); };
+for (const x of ['play', 'pause', 'ended']) song.addEventListener(x, paintSong);
+document.addEventListener('play', (e) => { if (e.target !== song) stopSong(); }, true); // a video in the gallery
 const footer = () => {
   // Each festival year has its own "Powered by". Until this year's is saved, the last one stays.
   const h = app.data?.years.find((y) => y.year <= current() && y.sponsorBn !== undefined);
@@ -102,7 +115,7 @@ const canAsk = (s) => !s.closed && !started(s);
 // Also last festival's remaining dramas, once next year's are added.
 const canAskNow = () => app.data.shows.filter((s) => app.data.years.some((y) => y.year === s.year) && canAsk(s));
 const askButton = (s, cls) => canAsk(s) && html`<button class="btn ${cls}" data-askfor="${s.id}" aria-label="${t('টিকিট নিতে আগ্রহী', 'Request tickets')}: ${say(s, 'title')}">${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</button>`;
-const card = (s) => html`<div class="show"><a href="/show/${s.id}">${poster(s)}<span class="t"><b>${say(s, 'title')}</b><span class="dim">${say(s, 'group')}</span><span class="gold">${day(s.startsAt)}<br>${time(s.startsAt)}</span></span></a>${askButton(s, 'sm')}</div>`;
+const card = (s) => html`<div class="show"><a href="/show/${s.id}">${poster(s)}<span class="t"><b translate="no">${say(s, 'title')}</b><span class="dim" translate="no">${say(s, 'group')}</span><span class="gold">${day(s.startsAt)}<br>${time(s.startsAt)}</span></span></a>${askButton(s, 'sm')}</div>`;
 const isFilm = (p) => !!(p.video || p.file);
 /** Photos first, then videos, each under its own heading. A part with nothing in it is left out. */
 const inTwo = (list, draw) => [[t('ছবি', 'Photos'), list.filter((p) => !isFilm(p))], [t('ভিডিও', 'Videos'), list.filter(isFilm)]].filter(([, part]) => part.length).map(([name, part]) => html`<section class="stack"><h2>${name}</h2>${draw(part)}</section>`);
@@ -136,7 +149,7 @@ const tellOrganisers = (v) => {
 // The ticket form for one drama, opened from the button under it.
 const openAsk = (id) => {
   const s = app.data.shows.find((x) => x.id === id); const d = document.createElement('dialog'); d.setAttribute('aria-label', `${t('টিকিট নিতে আগ্রহী', 'Request tickets')}: ${say(s, 'title')}`);
-  d.innerHTML = html`<div class="stack"><div class="row between" style="flex-wrap:nowrap;align-items:flex-start"><div><h2 class="gold">${say(s, 'title')}</h2><p class="soft">${day(s.startsAt)}, ${time(s.startsAt)}</p></div><button type="button" class="btn line sm" data-close>${t('বন্ধ', 'Close')}</button></div>${requestForm(html`<input type="hidden" name="show" value="${s.id}">`)}</div>`;
+  d.innerHTML = html`<div class="stack"><div class="row between" style="flex-wrap:nowrap;align-items:flex-start"><div><h2 class="gold" translate="no">${say(s, 'title')}</h2><p class="soft">${day(s.startsAt)}, ${time(s.startsAt)}</p></div><button type="button" class="btn line sm" data-close>${t('বন্ধ', 'Close')}</button></div>${requestForm(html`<input type="hidden" name="show" value="${s.id}">`)}</div>`;
   d.addEventListener('close', () => d.remove()); document.body.append(d); d.showModal(); $('[name=name]', d).focus();
 };
 
@@ -174,8 +187,8 @@ const views = {
   home() {
     const { shows, pages: { home: h }, settings } = app.data; const year = current(); const list = shows.filter((s) => s.year === year); const about = app.data.years.find((y) => y.year === year);
     const trailer = list.find((s) => s.trailer && !started(s)) ?? list.find((s) => s.trailer);
-    return html`<div class="stack l"><section class="hero"><h1 data-type>${brand()} ${num(year ?? '')}</h1>${say(about, 'edition') && html`<div class="badge">${say(about, 'edition')}</div>`}<div class="when soft">${list.length > 0 && html`${dates(list[0].startsAt, list.at(-1).startsAt)}<br>`}${[...new Set(list.map(venueOf))].slice(0, 3).join(', ') || say(h, 'venue')}</div>${canAskNow().length > 0 && html`<a class="btn" href="/tickets">${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</a>`}</section>
-    ${trailer && html`<section class="stack wide"><h2>${t('নতুন ট্রেলার', 'New trailer')}</h2>${video(trailer.trailer, say(trailer, 'title'), trailer.poster)}<a href="/show/${trailer.id}">${say(trailer, 'title')}</a></section>`}
+    return html`<div class="stack l"><section class="hero"><h1 data-type>${brand()} ${num(year ?? '')}</h1>${say(about, 'edition') && html`<div class="badge">${say(about, 'edition')}</div>`}<div class="when soft">${list.length > 0 && html`${dates(list[0].startsAt, list.at(-1).startsAt)}<br>`}${[...new Set(list.map(venueOf))].slice(0, 3).join(', ') || say(h, 'venue')}</div>${canAskNow().length > 0 && html`<a class="btn" href="/tickets">${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</a>`}${songNow() && html`<button class="btn line" data-song></button>`}</section>
+    ${trailer && html`<section class="stack wide"><h2>${t('নতুন ট্রেলার', 'New trailer')}</h2>${video(trailer.trailer, say(trailer, 'title'), trailer.poster)}<a href="/show/${trailer.id}" translate="no">${say(trailer, 'title')}</a></section>`}
     <section class="stack l"><h2>${t('এ বছরের অনুষ্ঠান', 'This year’s programme')}</h2>${list.length ? byDay(list).map(([d, l]) => html`<div class="day"><h3>${day(d)}</h3><div class="shows">${l.map(card)}</div></div>`) : soon()}</section></div>`;
   },
   show(id) {
@@ -185,7 +198,7 @@ const views = {
       : html`<div data-ask><button class="btn full" data-showform>${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</button><div hidden>${requestForm(html`<input type="hidden" name="show" value="${s.id}">`)}</div></div>`;
     document.title = `${say(s, 'title')} | ${brand()}`;
     return html`<div class="stack"><a href="/archive/${s.year}">← ${t('সব নাটক', 'All plays')}</a><div class="two">${s.poster ? html`<img class="poster" src="${s.poster}" alt="${t(`${say(s, 'title')} নাটকের পোস্টার`, `${say(s, 'title')} poster`)}">` : ''}
-    <div class="stack"><div><h1>${say(s, 'title')}</h1><p class="dim">${say(s, 'group')}</p></div><dl class="facts">${[[t('রচনা', 'Writer'), say(s, 'writer')], [t('নির্দেশনা', 'Director'), say(s, 'director')]].filter(([, v]) => v).map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}<dt>${t('তারিখ', 'Date')}</dt><dd>${day(s.startsAt)}</dd><dt>${t('সময়', 'Time')}</dt><dd>${time(s.startsAt)}</dd><dt>${t('স্থান', 'Venue')}</dt><dd>${venueOf(s)}</dd></dl>${s.crew?.length > 0 && html`<section class="stack s"><h2>${t('কলাকুশলী', 'Cast and crew')}</h2><dl class="facts">${s.crew.map((c) => html`<dt>${say(c, 'post')}</dt><dd>${say(c, 'name')}</dd>`)}</dl></section>`}${paras(say(s, 'note'))}
+    <div class="stack"><div><h1 translate="no">${say(s, 'title')}</h1><p class="dim" translate="no">${say(s, 'group')}</p></div><dl class="facts">${[[t('রচনা', 'Writer'), say(s, 'writer')], [t('নির্দেশনা', 'Director'), say(s, 'director')]].filter(([, v]) => v).map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}<dt>${t('তারিখ', 'Date')}</dt><dd>${day(s.startsAt)}</dd><dt>${t('সময়', 'Time')}</dt><dd>${time(s.startsAt)}</dd><dt>${t('স্থান', 'Venue')}</dt><dd>${venueOf(s)}</dd></dl>${s.crew?.length > 0 && html`<section class="stack s"><h2>${t('কলাকুশলী', 'Cast and crew')}</h2><dl class="facts">${s.crew.map((c) => html`<dt>${say(c, 'post')}</dt><dd>${say(c, 'name')}</dd>`)}</dl></section>`}${paras(say(s, 'note'))}
     ${s.trailer && html`<section class="stack s"><h2>${t('ট্রেলার', 'Trailer')}</h2>${video(s.trailer, say(s, 'title'), s.poster)}</section>`}
     ${s.prices.length > 0 && html`<section class="card"><h2>${t('টিকিটের দাম', 'Ticket prices')}</h2><div>${s.prices.map((p) => html`<div class="price"><b>₹${num(p.price)}</b>${!plain && html`<span>${typeName(p.type)}</span>`}<span class="soft">${p.seats > 0 && html`${num(p.seats)} ${t('আসন', 'seats')}`}</span></div>`)}</div></section>`}${action}</div></div>${talk(`show-${s.id}`)}</div>`;
   },
@@ -193,13 +206,13 @@ const views = {
     const open = canAskNow();
     if (!open.length) return html`<div class="narrow stack"><h1>${formError('all-closed')}</h1><p class="soft">${t('আবার শুরু হলে এই পাতাতেই জানানো হবে।', 'We will announce it here when they open again.')}</p><a class="btn" href="/">${t('এ বছরের অনুষ্ঠান দেখুন', 'See this year’s programme')}</a></div>`;
     return html`<div class="narrow stack"><div class="stack s"><h1>${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</h1><p class="soft">${t('আগ্রহ জানান, আয়োজকরা আপনাকে ফোন করবেন। অ্যাকাউন্ট ছাড়াও পারবেন; লগইন করলে নিজের অনুরোধ দেখতে পাবেন।', 'Tell us you are interested and the organisers will call you. You do not need an account, but if you log in you can see your requests.')}</p></div>
-    ${requestForm(field(t('কোন নাটক দেখবেন?', 'Which play?'), html`<select name="show">${open.map((s) => html`<option value="${s.id}">${say(s, 'title')}, ${day(s.startsAt)}, ${time(s.startsAt)}</option>`)}</select>`))}${hasRules() && html`<p><a href="/etiquette">${t('আসার আগে হলের নিয়ম পড়ে নিন', 'Please read the hall etiquette before you come')}</a></p>`}</div>`;
+    ${requestForm(field(t('কোন নাটক দেখবেন?', 'Which play?'), html`<select name="show" translate="no">${open.map((s) => html`<option value="${s.id}">${say(s, 'title')}, ${day(s.startsAt)}, ${time(s.startsAt)}</option>`)}</select>`))}${hasRules() && html`<p><a href="/etiquette">${t('আসার আগে হলের নিয়ম পড়ে নিন', 'Please read the hall etiquette before you come')}</a></p>`}</div>`;
   },
   etiquette() { const p = app.data.pages.etiquette; return html`<div class="wide stack"><h1>${t('হলের নিয়ম', 'Hall etiquette')}</h1>${hasRules() ? long(say(p, 'body')) : soon()}</div>`; },
   archive(y) {
     const year = pickYear(y, current()); if (!year) return soon(); const list = app.data.shows.filter((s) => s.year === year.year);
     return html`<div class="wide stack"><div class="stack s"><h1>${t('নাট্যপঞ্জি', 'Festival archive')}</h1><p class="soft">${t('প্রতি বছরের উৎসবে কী কী নাটক হয়েছে, এক জায়গায়।', 'Every play from every festival year, in one place.')}</p></div>${yearPicker('/archive', year.year)}<h2>${t('উৎসব', 'Festival')} ${num(year.year)}</h2>
-    <div class="list">${list.length ? list.map((s) => html`<div class="line-item split"><a href="/show/${s.id}">${s.poster && html`<img src="${s.poster}" alt="" loading="lazy">`}<span><b>${say(s, 'title')}</b><br><span class="dim">${say(s, 'group')}</span><br><span class="gold">${day(s.startsAt)}, ${time(s.startsAt)}</span></span></a>${askButton(s, 'sm')}</div>`) : soon()}</div>${talk(`year-${year.year}`)}</div>`;
+    <div class="list">${list.length ? list.map((s) => html`<div class="line-item split"><a href="/show/${s.id}">${s.poster && html`<img src="${s.poster}" alt="" loading="lazy">`}<span><b translate="no">${say(s, 'title')}</b><br><span class="dim" translate="no">${say(s, 'group')}</span><br><span class="gold">${day(s.startsAt)}, ${time(s.startsAt)}</span></span></a>${askButton(s, 'sm')}</div>`) : soon()}</div>${talk(`year-${year.year}`)}</div>`;
   },
   photo(id) {
     const p = app.data.photos.find((x) => x.id === id); if (!p) return views.missing();
@@ -265,14 +278,14 @@ export const postName = (posts, id) => (POSTS[id] ? t(...POSTS[id]) : say(posts.
 /* ---- moving around ---- */
 export const render = async ({ keepScroll = false } = {}) => {
   const [, name = '', arg] = location.pathname.split('/').map(decodeURIComponent); document.title = brand();
-  $('dialog')?.close(); document.documentElement.lang = lang.now; step = {}; header(); footer();
+  $('dialog')?.close(); document.documentElement.lang = lang.now; step = {}; header(); footer(); paintSong();
   if (name === 'admin') { if (!app.me) return go('/login', true); if (!app.me.admin) return go('/account', true); if (!$('.admin', page)) page.innerHTML = html`<p>Loading…</p>`; const admin = await import('./admin.js').catch(() => null); return !admin ? sorry() : admin.openAdmin(page, arg || 'overview'); }
   if (name === 'account' && !app.me) return go('/login', true);
   if (['login', 'signup'].includes(name) && app.me) return go(door()[0], true);
   if (name === 'account') await reloadMe();
   if (name === 'account' && !app.me) return go('/login', true);
   const view = { '': 'home', show: 'show', tickets: 'tickets', archive: 'archive', gallery: 'gallery', journey: 'journey', vision: 'vision', team: 'team', support: 'support', contact: 'contact', login: 'login', signup: 'signup', account: 'account', photo: 'photo', etiquette: 'etiquette' }[name] ?? 'missing';
-  page.innerHTML = ['privacy', 'terms'].includes(name) ? views.legal(name) : views[view](arg); if (!keepScroll) scrollTo(0, 0); fitNames(); typeTitle(keepScroll);
+  page.innerHTML = ['privacy', 'terms'].includes(name) ? views.legal(name) : views[view](arg); if (!keepScroll) scrollTo(0, 0); fitNames(); typeTitle(keepScroll); paintSong();
   fillTalk(); return undefined;
 };
 export const go = (path, replace) => { history[replace ? 'replaceState' : 'pushState']({}, '', path); return render(); };
@@ -294,7 +307,8 @@ document.addEventListener('click', (e) => {
   if ((el = at('[data-open]'))) { const on = el.getAttribute('aria-expanded') !== 'true'; closeMenus(el); el.setAttribute('aria-expanded', String(on)); el.nextElementSibling.hidden = !on; return; }
   if (!at('nav.menu, .looks') || at('nav.menu a')) closeMenus();
   if (at('[data-lang]')) { lang.set(lang.now === 'bn' ? 'en' : 'bn'); render({ keepScroll: true }); return; }
-  if ((el = at('[data-video]'))) { const f = document.createElement('div'); f.className = 'video'; f.innerHTML = html`<iframe src="https://www.youtube-nocookie.com/embed/${el.dataset.video}?autoplay=1" title="${el.getAttribute('aria-label')}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`; el.replaceWith(f); return; }
+  if (at('[data-song]') || at('#mini')) { if (song.paused) playSong(); else stopSong(); return; }
+  if ((el = at('[data-video]'))) { stopSong(); const f = document.createElement('div'); f.className = 'video'; f.innerHTML = html`<iframe src="https://www.youtube-nocookie.com/embed/${el.dataset.video}?autoplay=1" title="${el.getAttribute('aria-label')}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`; el.replaceWith(f); return; }
   if ((el = at('[data-askfor]'))) { openAsk(el.dataset.askfor); return; }
   if ((el = at('dialog')) && (at('[data-close]') || e.target === el || (at('a') && !at('.tell')))) el.close();
   if ((el = at('[data-showform]'))) { el.hidden = true; el.nextElementSibling.hidden = false; el.nextElementSibling.scrollIntoView({ block: 'nearest' }); $('[name=name]', el.nextElementSibling).focus(); return; }

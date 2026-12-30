@@ -61,7 +61,7 @@ test('test site is open to visitors, but its admin area is not', async () => {
 });
 test('every admin route needs an admin', async () => {
   const { call } = make();
-  for (const x of ['GET /admin/me', 'GET /admin/test-site', 'PUT /admin/settings', 'POST /admin/posts', 'PUT /admin/test-site', 'PUT /admin/pages/home', 'PUT /admin/years/2028', 'POST /admin/shows', 'PUT /admin/shows/a', 'DELETE /admin/shows/a', 'POST /admin/photos', 'DELETE /admin/photos/a', 'PUT /admin/team/new', 'POST /admin/team/a/up', 'DELETE /admin/team/a', 'POST /admin/upload', 'POST /admin/upload/video', 'POST /admin/phones', 'POST /admin/phones/remove', 'DELETE /admin/requests/a', 'GET /admin/requests', 'GET /admin/offers', 'GET /admin/people', 'POST /admin/people', 'POST /admin/people/remove', 'GET /admin/notify', 'POST /admin/notify', 'POST /admin/notify/confirm', 'POST /admin/notify/remove', 'PUT /admin/shows/a/requests', 'PUT /admin/years/2027/sponsor', 'GET /admin/comments', 'PUT /admin/comments/a', 'DELETE /admin/comments/a'])
+  for (const x of ['GET /admin/me', 'GET /admin/test-site', 'PUT /admin/settings', 'POST /admin/posts', 'PUT /admin/test-site', 'PUT /admin/pages/home', 'PUT /admin/years/2028', 'POST /admin/shows', 'PUT /admin/shows/a', 'DELETE /admin/shows/a', 'POST /admin/photos', 'DELETE /admin/photos/a', 'PUT /admin/team/new', 'POST /admin/team/a/up', 'DELETE /admin/team/a', 'POST /admin/upload', 'POST /admin/upload/video', 'POST /admin/upload/song', 'PUT /admin/years/2027/song', 'POST /admin/phones', 'POST /admin/phones/remove', 'DELETE /admin/requests/a', 'GET /admin/requests', 'GET /admin/offers', 'GET /admin/people', 'POST /admin/people', 'POST /admin/people/remove', 'GET /admin/notify', 'POST /admin/notify', 'POST /admin/notify/confirm', 'POST /admin/notify/remove', 'PUT /admin/shows/a/requests', 'PUT /admin/years/2027/sponsor', 'GET /admin/comments', 'PUT /admin/comments/a', 'DELETE /admin/comments/a'])
     for (const who of [undefined, 'u']) assert.equal((await call(x, x.startsWith('GET') ? null : {}, who)).status, 401, x);
 });
 test('only the super admin manages admins', async () => {
@@ -239,6 +239,14 @@ test('contact details of a team member', async () => {
   assert.deepEqual([m.phone, m.whatsapp, m.email, m.facebook, m.youtube, m.evil], ['9876543210', '9876543211', 'a@b.in', 'https://facebook.com/k', 'https://youtube.com/@k', undefined]);
   for (const x of [{ phone: '12' }, { whatsapp: 'x' }, { email: 'no' }, { facebook: 'https://evil.com/k' }, { youtube: 'javascript:alert(1)' }]) assert.equal((await save(x, id)).status, 400);
   await save({}, id); assert.equal((await seen()).phone, '');
+});
+test('theme song for each year', async () => {
+  const { call, calls } = make(); const song = async (y) => (await call('GET /site')).body.years.find((x) => x.year === y).song; const set = (y, v) => call(`PUT /admin/years/${y}/song`, { song: v }, 'a');
+  assert.equal(await song('2027'), '/assets/theme-2027.mp3'); assert.equal(await song('2026'), undefined);
+  const up = (type, size) => call('POST /admin/upload/song', { type, size }, 'a'); const { file } = (await up('audio/mpeg', 6e5)).body; assert.match(file, /^\/media\/[0-9a-f-]{36}\.mp3$/); assert.match((await up('audio/mp4', 1)).body.file, /m4a$/);
+  for (const [k, n] of [['audio/ogg', 5], ['video/mp4', 5], ['audio/mpeg', 0], ['audio/mpeg', 21 * 1024 * 1024]]) assert.equal((await up(k, n)).status, 400);
+  assert.equal((await set('2027', file)).status, 200); assert.equal(await song('2027'), file); for (const v of ['https://x/y.mp3', '/media/a.mp3', '/assets/app.js']) assert.equal((await set('2027', v)).status, 400);
+  await call('PUT /admin/years/2027', { aboutBn: 'x' }, 'a'); assert.equal((await call('GET /admin/years', null, 'a')).body[0].song, file); await set('2027', ''); assert.equal(await song('2027'), ''); assert.deepEqual(calls.at(-1), ['remove', file]); assert.equal((await set('2031', '')).status, 404);
 });
 test('admins choose the mobiles that visitors can WhatsApp', async () => {
   const { call } = make(); const add = (phone, name = 'A') => call('POST /admin/phones', { name, phone }, 'a'); const seen = async () => (await call('GET /site')).body.settings.phones ?? []; assert.deepEqual(await seen(), []);

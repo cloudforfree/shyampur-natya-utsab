@@ -2,7 +2,7 @@ import { $, api, day, html, lang, raw, started, time, toast } from './lib.js';
 import { app, forget, go, postName, reload } from './app.js';
 
 let box; let me; let edit = {}; let tab;
-const TABS = [['overview', 'Overview'], ['programmes', 'Add Programmes'], ['gallery', 'Gallery'], ['team', 'Our team'], ['contact', 'Contact us'], ['pages', 'Page text'], ['sponsor', 'Powered by'], ['requests', 'Ticket requests'], ['offers', 'Offers of support'], ['comments', 'Comments']];
+const TABS = [['overview', 'Overview'], ['programmes', 'Add Programmes'], ['gallery', 'Gallery'], ['team', 'Our team'], ['contact', 'Contact us'], ['pages', 'Page text'], ['sponsor', 'Powered by'], ['song', 'Theme song'], ['requests', 'Ticket requests'], ['offers', 'Offers of support'], ['comments', 'Comments']];
 const sel = (on) => (on ? raw('selected') : '');
 const f = (label, name, value = '', more = '') => html`<label class="field"><span>${label}</span><input name="${name}" value="${value}" ${raw(more)}></label>`;
 const area = (label, name, value = '') => html`<label class="field"><span>${label}</span><textarea name="${name}" maxlength="4000">${value}</textarea></label>`;
@@ -34,7 +34,7 @@ const views = {
   overview() {
     const people = held['/admin/people']; const mail = me.superadmin ? held['/admin/notify'] : null; const testOn = held['/admin/test-site']?.on; const s = app.data.settings; const plays = app.data.shows.filter((x) => !started(x));
     return html`<h1>Overview</h1><p class="soft">Any admin can use these switches. They change the website straight away.</p>
-      <section class="card stack s"><h2>Ticket requests</h2><p class="soft">Turn off a drama to stop its requests, for example when seats run out. Each one closes by itself 15 minutes after it starts.</p><div>${plays.map((x) => html`<div class="item-row"><div class="grow"><b>${x.titleBn}</b><div class="dim">${when(x.startsAt, true)}</div></div><span class="soft">${x.closed ? 'Closed' : 'Open'}</span><button class="switch" role="switch" aria-checked="${String(!x.closed)}" aria-label="Ticket requests: ${x.titleEn}" data-switch="requests" data-show="${x.id}"><i></i></button></div>`)}${!plays.length && html`<p class="soft">No dramas still to come.</p>`}</div></section>
+      <section class="card stack s"><h2>Ticket requests</h2><p class="soft">Turn off a drama to stop its requests, for example when seats run out. Each one closes by itself 15 minutes after it starts.</p><div>${plays.map((x) => html`<div class="item-row"><div class="grow"><b>${x.titleEn}</b> <span class="dim">${x.titleBn}</span><div class="dim">${when(x.startsAt, true)}</div></div><span class="soft">${x.closed ? 'Closed' : 'Open'}</span><button class="switch" role="switch" aria-checked="${String(!x.closed)}" aria-label="Ticket requests: ${x.titleEn}" data-switch="requests" data-show="${x.id}"><i></i></button></div>`)}${!plays.length && html`<p class="soft">No dramas still to come.</p>`}</div></section>
       <div class="switches">
       ${switchBox('commentsOpen', 'Comments', s.commentsOpen, s.commentsOpen ? 'Open. Anyone can comment, without logging in.' : 'Closed. Nobody can write new comments.')}
       ${switchBox('checkComments', 'Check comments first', !!s.checkComments, s.checkComments ? 'On. A comment appears only after an admin approves it.' : 'Off. Comments appear at once, and admins can remove them. Comments with a link still wait for you.')}
@@ -49,13 +49,16 @@ const views = {
   programmes() {
     const years = held['/admin/years']; const y = years.find((x) => x.year === edit.year) ?? years[0]; edit.year = y.year; const shows = app.data.shows.filter((s) => s.year === y.year); const s = app.data.shows.find((x) => x.id === edit.show);
     const home = app.data.pages.home; const cats = app.data.settings.categories ?? [];
-    return html`<h1>Add Programmes</h1><form class="card stack" data-save="show" id="edit"><h2>${s ? `Edit ${s.titleBn}` : 'Add a drama'}</h2>${pair('Drama name', 'title', s)}${pair('Group name', 'group', s)}${pair('Writer name', 'writer', s)}${pair('Director name', 'director', s)}
+    const form = html`<form class="card stack" data-save="show" id="edit"><h2>${s ? `Edit ${s.titleEn}` : 'Add a drama'}</h2><p class="soft">In the English boxes, write the Bangla name in English letters. Do not translate it: আরণ্যক is Aranyak, নান্দীকার is Nandikar.</p>${pair('Drama name', 'title', s)}${pair('Group name', 'group', s)}${pair('Writer name', 'writer', s)}${pair('Director name', 'director', s)}
       <h3>Other people (optional)</h3><p class="soft">Lights, music, stage design, actors: a post and a name for each.</p><div class="stack" data-crewlist>${(s?.crew ?? []).map((c) => crewRow(c))}</div><div>${act('Add another person', 'addCrew', '')}</div>
       <div class="row end">${f('Date', 'date', s?.startsAt.slice(0, 10), 'type="date" required')}${f('Time (India)', 'time', s?.startsAt.slice(11, 16), 'type="time" required')}</div>${pair('Venue', 'venue', s?.venueBn || s?.venueEn ? s : home)}
       <h3>Ticket prices</h3><div class="stack" data-prices>${(s?.prices ?? [undefined]).map((p) => priceRow(p))}</div><div>${act('Add another price', 'addPrice', '')}</div>
       <h3>Picture of the drama</h3>${photo('Choose picture', 'poster', s?.poster)}${f('YouTube link of the trailer', 'trailer', s?.trailer && `https://youtu.be/${s.trailer}`, 'placeholder="https://youtu.be/…"')}${pair('Note (optional)', 'note', s, true)}
-      <p class="soft">The date decides the festival year. “This year’s programme” on the home page always shows the newest year that has a drama.</p>${err}<div class="row"><button class="btn">${s ? 'Save changes' : 'Publish drama'}</button>${s && act('Cancel', 'cancelEdit', '')}</div></form>
-      <section class="stack"><div class="row end between"><h2>Dramas in ${y.year}</h2>${yearSelect(years, y.year)}</div><div>${shows.map((x) => html`<div class="item-row">${x.poster && html`<img class="thumb" src="${x.poster}" alt="">`}<div class="grow"><b>${x.titleBn}</b><div class="dim">${when(x.startsAt, true)}, ${x.groupBn}</div></div><span class="soft">${x.trailer ? 'Trailer added' : 'No trailer yet'}</span>${act('Edit', 'editShow', x.id)}${act('Remove', 'removeShow', x.id)}</div>`)}${!shows.length && html`<p class="soft">No dramas yet.</p>`}</div></section>
+      <p class="soft">The date decides the festival year. “This year’s programme” on the home page always shows the newest year that has a drama.</p>${err}<div class="row"><button class="btn">${s ? 'Save changes' : 'Publish drama'}</button>${s && act('Cancel', 'cancelEdit', '')}</div></form>`;
+    if (s) return html`<h1>Add Programmes</h1>${form}`;
+    return html`<h1>Add Programmes</h1><p class="soft">Press Edit to change a drama, or <button type="button" class="link" data-act="toForm">add a new one</button>.</p>
+      <section class="stack"><div class="row end between"><h2>Dramas in ${y.year}</h2>${yearSelect(years, y.year)}</div><div class="plays">${shows.map((x) => html`<div class="play-row">${x.poster ? html`<img class="thumb" src="${x.poster}" alt="">` : html`<span class="thumb"></span>`}<div class="grow"><b>${x.titleEn}</b><div class="soft">${x.groupEn || (x.groupBn && html`<span class="error">English group name missing</span>`)}</div><div class="dim small">${[x.titleBn, x.groupBn].filter(Boolean).join(', ')}</div><div class="dim small">${when(x.startsAt, true)}</div></div><div class="row">${act('Edit', 'editShow', x.id)}${act('Remove', 'removeShow', x.id)}</div></div>`)}${!shows.length && html`<p class="soft">No dramas yet.</p>`}</div></section>
+      ${form}
       <section class="stack"><h2>Festival years</h2><form class="card stack" data-save="yearText"><h3>About ${y.year}</h3>${pair('Which year of the festival', 'edition', y)}${pair('About this year', 'about', y, true)}<label class="row"><input type="checkbox" name="published" style="width:24px;min-height:24px" ${y.published ? raw('checked') : ''}> Show ${y.year} on the website</label>${err}<div><button class="btn">Save</button></div></form>
       <form class="row end" data-save="year">${f('Add a year without dramas, for its photos', 'year', '', 'inputmode="numeric" placeholder="2023" required pattern="20[0-9][0-9]"')}<button class="btn line">Create year</button>${err}</form></section>
       ${cats.length > 0 && html`<section><h2>Your own ticket categories</h2>${cats.map((c) => html`<div class="item-row"><div class="grow">${c.nameBn} (${c.nameEn})</div>${act('Remove', 'removeCategory', c.id)}</div>`)}</section>`}`;
@@ -78,6 +81,12 @@ const views = {
       ${!set && html`<p class="notice">Nothing saved for ${y.year} yet.${last ? ` Until you save, the website keeps showing the one from ${last.year}.` : ''}</p>`}
       <form class="card stack" data-save="sponsor"><h2>${y.year}</h2><div class="row" style="align-items:flex-start">${photo('Choose logo', 'sponsorLogo', y.sponsorLogo, 500)}<div class="stack grow" style="flex-basis:300px">${pair('Name', 'sponsor', y)}${pair('Address', 'sponsorAddress', y)}</div></div><p class="soft">Leave the names empty and save to show no sponsor for ${y.year}.</p>${err}<div><button class="btn">Publish</button></div></form>`;
   },
+  song() {
+    const years = held['/admin/years']; const y = years.find((x) => x.year === edit.year) ?? years[0]; edit.year = y.year;
+    return html`<h1>Theme song</h1><p class="soft">Visitors get a “Play the theme song” button on the home page. Each festival year has its own song, and the website plays the one for the newest programme. Without a song there is no button.</p><div class="row end">${yearSelect(years, y.year)}</div>
+      <div class="card stack"><h2>${y.year}</h2>${y.song ? html`<audio controls preload="none" src="${y.song}" style="width:100%"></audio>` : html`<p class="notice">No song for ${y.year} yet.</p>`}<div class="row"><label class="btn">${y.song ? 'Replace the song' : 'Upload a song'}<input type="file" accept=".mp3,.m4a,.wav,audio/*" hidden data-songfile></label>${y.song && act('Remove', 'removeSong', y.year)}</div>
+      <p class="soft">MP3, M4A or WAV, up to 20 MB. MP3 is best, because it opens fastest on phones. The song appears on the website as soon as it is uploaded. Please use only music that the festival is allowed to publish.</p></div>`;
+  },
   contact() {
     const p = app.data.pages.contact ?? {}; const s = app.data.settings;
     return html`<h1>Contact us</h1><p class="soft">Everything on the Contact us page. Whatever you leave empty is not shown. The venue there is the usual venue, under Page text, Home.</p>
@@ -94,8 +103,8 @@ const views = {
   },
   requests() {
     const all = held['/admin/requests']; const name = (id) => app.data.shows.find((s) => s.id === id); const list = all.filter((q) => !edit.filter || q.show === edit.filter);
-    return html`<h1>Ticket requests</h1><p class="soft">Call people back, choose the status and press Submit. After Confirmed, you can tell them by WhatsApp, SMS or email with a message that is ready to send; ✓ means that button was pressed. If someone phones to say they are not coming, press Remove.</p><div class="row end"><label class="field grow"><span>Drama</span><select data-filter><option value="">All dramas (${all.length})</option>${app.data.shows.filter((s) => all.some((q) => q.show === s.id)).map((s) => html`<option value="${s.id}" ${sel(s.id === edit.filter)}>${s.titleBn} (${all.filter((q) => q.show === s.id).length})</option>`)}</select></label>${act('Download list', 'csv', '')}</div>
-      <div class="stack asks">${list.map((q) => html`<form class="card ask" data-save="request" data-id="${q.id}"><div><b>${q.name}</b><a href="tel:+91${q.phone}">${q.phone}</a>${q.email && html`<span class="dim">${q.email}</span>`}${q.area && html`<span class="dim">${q.area}</span>`}</div><div><b>${name(q.show)?.titleBn ?? q.show}</b>${name(q.show) && html`<span>${when(name(q.show).startsAt, true)}</span>`}<span class="dim small">Asked ${when(q.at)}</span></div><div class="set"><select name="status" aria-label="Status for ${q.name}">${['new', 'called', 'confirmed'].map((x) => html`<option value="${x}" ${sel(x === q.status)}>${x[0].toUpperCase() + x.slice(1)}</option>`)}</select><button class="btn sm">Submit</button></div><div class="ways">${ways(q)}${act('Remove', 'removeRequest', q.id)}</div></form>`)}${!list.length && html`<p class="soft">No requests yet.</p>`}</div>`;
+    return html`<h1>Ticket requests</h1><p class="soft">Call people back, choose the status and press Submit. After Confirmed, you can tell them by WhatsApp, SMS or email with a message that is ready to send; ✓ means that button was pressed. If someone phones to say they are not coming, press Remove.</p><div class="row end"><label class="field grow"><span>Drama</span><select data-filter><option value="">All dramas (${all.length})</option>${app.data.shows.filter((s) => all.some((q) => q.show === s.id)).map((s) => html`<option value="${s.id}" ${sel(s.id === edit.filter)}>${s.titleEn} (${all.filter((q) => q.show === s.id).length})</option>`)}</select></label>${act('Download list', 'csv', '')}</div>
+      <div class="stack asks">${list.map((q) => html`<form class="card ask" data-save="request" data-id="${q.id}"><div><b>${q.name}</b><a href="tel:+91${q.phone}">${q.phone}</a>${q.email && html`<span class="dim">${q.email}</span>`}${q.area && html`<span class="dim">${q.area}</span>`}</div><div><b>${name(q.show)?.titleEn ?? q.show}</b>${name(q.show) && html`<span class="dim small">${name(q.show).titleBn}</span><span>${when(name(q.show).startsAt, true)}</span>`}<span class="dim small">Asked ${when(q.at)}</span></div><div class="set"><select name="status" aria-label="Status for ${q.name}">${['new', 'called', 'confirmed'].map((x) => html`<option value="${x}" ${sel(x === q.status)}>${x[0].toUpperCase() + x.slice(1)}</option>`)}</select><button class="btn sm">Submit</button></div><div class="ways">${ways(q)}${act('Remove', 'removeRequest', q.id)}</div></form>`)}${!list.length && html`<p class="soft">No requests yet.</p>`}</div>`;
   },
   offers() {
     const all = held['/admin/offers']; const kinds = { sponsor: 'Sponsor', donate: 'Donation', volunteer: 'Volunteer' };
@@ -103,13 +112,13 @@ const views = {
   },
   comments() {
     const all = held['/admin/comments']; const order = { new: 0, approved: 1, hidden: 1 }; const list = [...all].sort((a, b) => order[a.status] - order[b.status]); const waiting = all.filter((c) => c.status === 'new').length;
-    const about = (on) => { const [, k, id] = on.match(/^(show|photo|year)-(.*)$/); return k === 'show' ? app.data.shows.find((s) => s.id === id)?.titleBn ?? 'Removed show' : k === 'year' ? `Festival ${id}` : `Photo: ${app.data.photos.find((p) => p.id === id)?.captionBn || 'no description'}`; };
+    const about = (on) => { const [, k, id] = on.match(/^(show|photo|year)-(.*)$/); return k === 'show' ? app.data.shows.find((s) => s.id === id)?.titleEn ?? 'Removed show' : k === 'year' ? `Festival ${id}` : `Photo: ${app.data.photos.find((p) => p.id === id)?.captionBn || 'no description'}`; };
     return html`<h1>Comments</h1><p class="soft">${waiting ? `${waiting} waiting for you.` : 'Nothing is waiting.'} ${app.data.settings.checkComments ? 'A comment appears only after you approve it.' : 'Comments appear at once, except those with a link. Hide or delete any that should not be there.'}</p><div>${list.map((c) => html`<div class="item-row"><div class="grow"><b>${c.name || 'Organiser'}</b> <span class="dim small">${c.email || 'Not logged in'}</span><p class="pre">${c.text}</p><div class="dim small">${about(c.on)}, ${when(c.at)}</div></div><b class="gold">${{ new: 'Waiting', approved: 'Shown', hidden: 'Hidden' }[c.status]}</b>${c.status !== 'approved' && act('Approve', 'approve', c.id, '')}${c.status !== 'hidden' && act('Hide', 'hide', c.id)}${act('Delete', 'dropComment', c.id)}</div>`)}${!all.length && html`<p class="soft">No comments yet.</p>`}</div>`;
   },
 };
 
 /* ---- opening a page: show at once what we already have, then fetch it again quietly ---- */
-const NEEDS = { overview: () => ['/admin/people', ...(me.superadmin ? ['/admin/notify'] : [])], programmes: () => ['/admin/years'], gallery: () => ['/admin/years'], sponsor: () => ['/admin/years'], requests: () => ['/admin/requests'], offers: () => ['/admin/offers'], comments: () => ['/admin/comments'] };
+const NEEDS = { overview: () => ['/admin/people', ...(me.superadmin ? ['/admin/notify'] : [])], programmes: () => ['/admin/years'], gallery: () => ['/admin/years'], sponsor: () => ['/admin/years'], song: () => ['/admin/years'], requests: () => ['/admin/requests'], offers: () => ['/admin/offers'], comments: () => ['/admin/comments'] };
 let held = {}; const asked = {}; let touched = false; let turn = 0;
 const needs = () => NEEDS[tab]?.() ?? [];
 const load = async (path) => { const n = asked[path] = (asked[path] ?? 0) + 1; const mine = held; const v = await api('GET', path); if (n === asked[path] && mine === held) held[path] = v; };
@@ -142,6 +151,19 @@ const saved = async (text = 'Saved') => { await Promise.all([reload(), loadAll(n
 // Photos are made smaller here first: quicker on a phone, and hidden location data is dropped.
 const sendJpeg = async (c) => (await api('POST', '/admin/upload', { data: c.toDataURL('image/jpeg', 0.85).split(',')[1] })).src;
 /* ---- videos: sent as they are if every phone can play them, otherwise converted here first ---- */
+/** Sends a file straight to the bucket, at the one-time address that the API gave. */
+const put = (url, file, type, what) => new Promise((ok, no) => {
+  const x = new XMLHttpRequest(); x.open('PUT', url); x.setRequestHeader('content-type', type); x.upload.onprogress = (e) => toast(`Uploading ${what}, ${Math.round((e.loaded / e.total) * 100)}%. Please keep this page open.`);
+  x.onload = () => (x.status === 200 ? ok() : no(new Error(`The ${what} did not upload (${x.status}). Please try again.`))); x.onerror = () => no(new Error('The connection broke. Please try again.')); x.send(file);
+});
+/** The type goes by the end of the name, because phones and computers name the same kind of file differently. */
+const uploadSong = async (file) => {
+  const type = { mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav' }[file.name.split('.').pop().toLowerCase()]; if (!type) throw new Error('Please choose an MP3, M4A or WAV file.');
+  if (file.size > 20 * MB) throw new Error('That file is larger than 20 MB. An MP3 of the same song is much smaller.');
+  const url = URL.createObjectURL(file); const a = new Audio();
+  try { await new Promise((ok, no) => { a.onloadedmetadata = ok; a.onerror = () => no(new Error('That song cannot be played here. Please save it as an MP3 and try again.')); a.src = url; }); } finally { a.removeAttribute('src'); URL.revokeObjectURL(url); }
+  const to = await api('POST', '/admin/upload/song', { type, size: file.size }); await put(to.url, file, type, 'song'); return to.file;
+};
 const MB = 1024 * 1024; const YOUTUBE = 'Please put it on YouTube and add the link.';
 const until = (el, name, seconds = 20) => new Promise((ok, no) => { el.addEventListener(name, ok, { once: true }); el.addEventListener('error', no, { once: true }); setTimeout(no, seconds * 1000); });
 /** Opens a video in this browser, or says why it cannot. */
@@ -185,10 +207,7 @@ const uploadVideo = async (file) => {
   } finally { close(); }
   const type = ready.type === 'video/webm' ? 'video/webm' : 'video/mp4';
   const { url, file: path } = await api('POST', '/admin/upload/video', { type, size: ready.size });
-  await new Promise((ok, no) => {
-    const x = new XMLHttpRequest(); x.open('PUT', url); x.setRequestHeader('content-type', type); x.upload.onprogress = (e) => toast(`Uploading video, ${Math.round((e.loaded / e.total) * 100)}%. Please keep this page open.`);
-    x.onload = () => (x.status === 200 ? ok() : no(new Error(`The video did not upload (${x.status}). Please try again.`))); x.onerror = () => no(new Error('The connection broke. Please try again.')); x.send(ready);
-  });
+  await put(url, ready, type, 'video');
   return { file: path, src: await sendJpeg(still) };
 };
 const upload = async (file, max) => {
@@ -212,7 +231,7 @@ const SAVE = {
     const rows = [...form.querySelectorAll('[data-price]')].map((r) => Object.fromEntries([...r.querySelectorAll('[data-k]')].map((i) => [i.dataset.k, i.value.trim()]))).filter((p) => p.price !== '' || p.seats !== '' || p.type === 'new'); const prices = [];
     for (const { nameBn, nameEn, ...p } of rows) { if (p.price === '') throw new Error('Type a price for every category, or remove it'); prices.push(p.type === 'new' ? { ...p, type: (await api('POST', '/admin/categories', { nameBn, nameEn })).id } : p); }
     const crew = [...form.querySelectorAll('[data-crew]')].map((r) => Object.fromEntries([...r.querySelectorAll('[data-c]')].map((i) => [i.dataset.c, i.value.trim()]))).filter((c) => Object.values(c).some(Boolean));
-    const { date, time, ...rest } = v; const s = await api(edit.show ? 'PUT' : 'POST', `/admin/shows${edit.show ? `/${edit.show}` : ''}`, { ...rest, startsAt: `${date}T${time}`, prices, crew }); edit = { year: s.year }; await saved('Drama published');
+    const { date, time, ...rest } = v; const s = await api(edit.show ? 'PUT' : 'POST', `/admin/shows${edit.show ? `/${edit.show}` : ''}`, { ...rest, startsAt: `${date}T${time}`, prices, crew }); edit = { year: s.year }; await saved('Drama published'); $('#work h1').scrollIntoView();
   },
   video: async (v) => { await api('POST', '/admin/photos', { year: edit.year, ...v }); await saved(); },
   caption: async (v, form) => { await api('PUT', `/admin/photos/${form.dataset.id}`, v); await saved(); },
@@ -227,19 +246,20 @@ const ACT = {
   notifyAgain: async (id) => { await api('POST', '/admin/notify', { email: id }); await saved('Confirmation email sent'); }, notifyRemove: async (id) => { if (sure(id)) { await api('POST', '/admin/notify/remove', { email: id }); await saved('Removed'); } },
   copyTell: async () => { await navigator.clipboard.writeText(TELL); toast('Copied'); },
   removeAdmin: async (id) => { if (sure(id)) { await api('POST', '/admin/people/remove', { email: id }); await saved('Removed'); } },
-  editShow: async (id) => { edit.show = id; await draw(); $('#edit').scrollIntoView(); }, editMember: async (id) => { edit.member = id; await draw(); $('#edit').scrollIntoView(); },
-  cancelEdit: async () => { edit.show = edit.member = null; await draw(); },
+  editShow: async (id) => { edit.show = id; await draw(); $('#work h1').scrollIntoView(); }, toForm: async () => { $('#edit').scrollIntoView(); $('#edit [name=titleBn]').focus({ preventScroll: true }); }, editMember: async (id) => { edit.member = id; await draw(); $('#edit').scrollIntoView(); },
+  cancelEdit: async () => { edit.show = edit.member = null; await draw(); $('#work h1').scrollIntoView(); },
   removeShow: async (id) => { if (sure('this drama')) { await api('DELETE', `/admin/shows/${id}`); await saved('Removed'); } }, removePhoto: async (id) => { if (sure('this photo')) { await api('DELETE', `/admin/photos/${id}`); await saved('Removed'); } }, removeMember: async (id) => { if (sure('this person')) { await api('DELETE', `/admin/team/${id}`); await saved('Removed'); } },
   addCrew: async () => { $('[data-crewlist]').insertAdjacentHTML('beforeend', crewRow()); $('[data-crewlist] > :last-child input').focus(); touched = true; }, dropCrew: async (_, b) => { b.closest('[data-crew]').remove(); touched = true; },
   addPrice: async () => { $('[data-prices]').insertAdjacentHTML('beforeend', priceRow()); touched = true; }, dropPrice: async (_, b) => { b.closest('[data-price]').remove(); touched = true; },
   up: async (id) => { await api('POST', `/admin/team/${id}/up`, {}); await saved('Moved'); }, page: async (id) => { edit.page = id; await draw(); },
   approve: async (id) => { await api('PUT', `/admin/comments/${id}`, { status: 'approved' }); await saved('Approved'); }, hide: async (id) => { await api('PUT', `/admin/comments/${id}`, { status: 'hidden' }); await saved('Hidden'); }, dropComment: async (id) => { if (sure('this comment')) { await api('DELETE', `/admin/comments/${id}`); await saved('Removed'); } },
+  removeSong: async (id) => { if (sure(id)) { await api('PUT', `/admin/years/${id}/song`, { song: '' }); await saved('Removed'); } },
   removePhone: async (id) => { if (sure(id)) { await api('POST', '/admin/phones/remove', { phone: id }); await saved('Removed'); } },
   removeRequest: async (id) => { if (sure('this request')) { await api('DELETE', `/admin/requests/${id}`); await saved('Removed'); } },
   called: async (id) => { await api('PUT', `/admin/offers/${id}`, { status: 'called' }); await load('/admin/offers'); await draw(); },
   csv: async () => {
     const cell = (v) => `"${String(v ?? '').replace(/^(?=[=+\-@\t])/, "'").replace(/"/g, '""')}"`; const rows = held['/admin/requests'].filter((q) => !edit.filter || q.show === edit.filter);
-    const text = [['Drama', 'Name', 'Phone', 'Email', 'Area', 'Status', 'Asked'], ...rows.map((q) => [app.data.shows.find((s) => s.id === q.show)?.titleBn ?? q.show, q.name, q.phone, q.email, q.area, q.status, when(q.at)])].map((r) => r.map(cell).join(',')).join('\r\n');
+    const text = [['Drama', 'Name', 'Phone', 'Email', 'Area', 'Status', 'Asked'], ...rows.map((q) => [app.data.shows.find((s) => s.id === q.show)?.titleEn ?? q.show, q.name, q.phone, q.email, q.area, q.status, when(q.at)])].map((r) => r.map(cell).join(',')).join('\r\n');
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff', text], { type: 'text/csv' })); a.download = 'ticket-requests.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   },
 };
@@ -253,6 +273,7 @@ document.addEventListener('click', (e) => {
 });
 document.addEventListener('change', (e) => {
   const el = e.target; if (!box?.contains(el)) return; const d = el.dataset;
+  if ('songfile' in d && el.files[0]) guard(async () => { const year = edit.year; const song = await uploadSong(el.files[0]); await api('PUT', `/admin/years/${year}/song`, { song }); await saved('Song published'); })();
   if ('pickyear' in d) { edit = { year: el.value }; guard(draw)(); }
   if (d.k === 'type') $('[data-newcat]', el.closest('[data-price]')).hidden = el.value !== 'new';
   if ('filter' in d) { edit.filter = el.value; guard(draw)(); }
