@@ -88,6 +88,19 @@ const typeTitle = (fromFull) => {
   };
   step();
 };
+/* The theme song of this year's festival. Browsers allow sound only after a tap, so there is a button on the home page.
+   It goes on while visitors look at other pages, where a small button stops it. */
+const song = document.createElement('audio'); song.id = 'song'; song.preload = 'none'; const mini = document.createElement('button'); mini.id = 'mini'; mini.className = 'btn sm'; mini.hidden = true; document.body.append(song, mini);
+const songNow = () => app.data?.years.find((y) => y.year === current())?.song;
+const paintSong = () => {
+  const on = !song.paused; const face = on ? raw('<span class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>') : raw('<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5l12 7-12 7z"/></svg>');
+  const b = $('[data-song]'); if (b) b.innerHTML = html`${face}${on ? t('থিম সং থামান', 'Stop the theme song') : t('থিম সং শুনুন', 'Play the theme song')}`;
+  mini.hidden = !on || location.pathname === '/'; mini.innerHTML = html`${face}${t('থামান', 'Stop')}`; mini.setAttribute('aria-label', t('থিম সং থামান', 'Stop the theme song'));
+};
+const stopSong = () => { song.pause(); if (song.src) song.currentTime = 0; };
+const playSong = () => { const src = new URL(songNow(), location).href; if (song.src !== src) song.src = src; song.play().catch((e) => { if (e.name !== 'AbortError') toast(t('গানটি এখন চালানো যাচ্ছে না।', 'The song cannot be played right now.')); paintSong(); }); };
+for (const x of ['play', 'pause', 'ended']) song.addEventListener(x, paintSong);
+document.addEventListener('play', (e) => { if (e.target !== song) stopSong(); }, true); // a video in the gallery
 const footer = () => {
   // Each festival year has its own "Powered by". Until this year's is saved, the last one stays.
   const h = app.data?.years.find((y) => y.year <= current() && y.sponsorBn !== undefined);
@@ -174,7 +187,7 @@ const views = {
   home() {
     const { shows, pages: { home: h }, settings } = app.data; const year = current(); const list = shows.filter((s) => s.year === year); const about = app.data.years.find((y) => y.year === year);
     const trailer = list.find((s) => s.trailer && !started(s)) ?? list.find((s) => s.trailer);
-    return html`<div class="stack l"><section class="hero"><h1 data-type>${brand()} ${num(year ?? '')}</h1>${say(about, 'edition') && html`<div class="badge">${say(about, 'edition')}</div>`}<div class="when soft">${list.length > 0 && html`${dates(list[0].startsAt, list.at(-1).startsAt)}<br>`}${[...new Set(list.map(venueOf))].slice(0, 3).join(', ') || say(h, 'venue')}</div>${canAskNow().length > 0 && html`<a class="btn" href="/tickets">${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</a>`}</section>
+    return html`<div class="stack l"><section class="hero"><h1 data-type>${brand()} ${num(year ?? '')}</h1>${say(about, 'edition') && html`<div class="badge">${say(about, 'edition')}</div>`}<div class="when soft">${list.length > 0 && html`${dates(list[0].startsAt, list.at(-1).startsAt)}<br>`}${[...new Set(list.map(venueOf))].slice(0, 3).join(', ') || say(h, 'venue')}</div>${canAskNow().length > 0 && html`<a class="btn" href="/tickets">${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</a>`}${songNow() && html`<button class="btn line" data-song></button>`}</section>
     ${trailer && html`<section class="stack wide"><h2>${t('নতুন ট্রেলার', 'New trailer')}</h2>${video(trailer.trailer, say(trailer, 'title'), trailer.poster)}<a href="/show/${trailer.id}">${say(trailer, 'title')}</a></section>`}
     <section class="stack l"><h2>${t('এ বছরের অনুষ্ঠান', 'This year’s programme')}</h2>${list.length ? byDay(list).map(([d, l]) => html`<div class="day"><h3>${day(d)}</h3><div class="shows">${l.map(card)}</div></div>`) : soon()}</section></div>`;
   },
@@ -265,14 +278,14 @@ export const postName = (posts, id) => (POSTS[id] ? t(...POSTS[id]) : say(posts.
 /* ---- moving around ---- */
 export const render = async ({ keepScroll = false } = {}) => {
   const [, name = '', arg] = location.pathname.split('/').map(decodeURIComponent); document.title = brand();
-  $('dialog')?.close(); document.documentElement.lang = lang.now; step = {}; header(); footer();
+  $('dialog')?.close(); document.documentElement.lang = lang.now; step = {}; header(); footer(); paintSong();
   if (name === 'admin') { if (!app.me) return go('/login', true); if (!app.me.admin) return go('/account', true); if (!$('.admin', page)) page.innerHTML = html`<p>Loading…</p>`; const admin = await import('./admin.js').catch(() => null); return !admin ? sorry() : admin.openAdmin(page, arg || 'overview'); }
   if (name === 'account' && !app.me) return go('/login', true);
   if (['login', 'signup'].includes(name) && app.me) return go(door()[0], true);
   if (name === 'account') await reloadMe();
   if (name === 'account' && !app.me) return go('/login', true);
   const view = { '': 'home', show: 'show', tickets: 'tickets', archive: 'archive', gallery: 'gallery', journey: 'journey', vision: 'vision', team: 'team', support: 'support', contact: 'contact', login: 'login', signup: 'signup', account: 'account', photo: 'photo', etiquette: 'etiquette' }[name] ?? 'missing';
-  page.innerHTML = ['privacy', 'terms'].includes(name) ? views.legal(name) : views[view](arg); if (!keepScroll) scrollTo(0, 0); fitNames(); typeTitle(keepScroll);
+  page.innerHTML = ['privacy', 'terms'].includes(name) ? views.legal(name) : views[view](arg); if (!keepScroll) scrollTo(0, 0); fitNames(); typeTitle(keepScroll); paintSong();
   fillTalk(); return undefined;
 };
 export const go = (path, replace) => { history[replace ? 'replaceState' : 'pushState']({}, '', path); return render(); };
@@ -294,7 +307,8 @@ document.addEventListener('click', (e) => {
   if ((el = at('[data-open]'))) { const on = el.getAttribute('aria-expanded') !== 'true'; closeMenus(el); el.setAttribute('aria-expanded', String(on)); el.nextElementSibling.hidden = !on; return; }
   if (!at('nav.menu, .looks') || at('nav.menu a')) closeMenus();
   if (at('[data-lang]')) { lang.set(lang.now === 'bn' ? 'en' : 'bn'); render({ keepScroll: true }); return; }
-  if ((el = at('[data-video]'))) { const f = document.createElement('div'); f.className = 'video'; f.innerHTML = html`<iframe src="https://www.youtube-nocookie.com/embed/${el.dataset.video}?autoplay=1" title="${el.getAttribute('aria-label')}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`; el.replaceWith(f); return; }
+  if (at('[data-song]') || at('#mini')) { if (song.paused) playSong(); else stopSong(); return; }
+  if ((el = at('[data-video]'))) { stopSong(); const f = document.createElement('div'); f.className = 'video'; f.innerHTML = html`<iframe src="https://www.youtube-nocookie.com/embed/${el.dataset.video}?autoplay=1" title="${el.getAttribute('aria-label')}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`; el.replaceWith(f); return; }
   if ((el = at('[data-askfor]'))) { openAsk(el.dataset.askfor); return; }
   if ((el = at('dialog')) && (at('[data-close]') || e.target === el || (at('a') && !at('.tell')))) el.close();
   if ((el = at('[data-showform]'))) { el.hidden = true; el.nextElementSibling.hidden = false; el.nextElementSibling.scrollIntoView({ block: 'nearest' }); $('[name=name]', el.nextElementSibling).focus(); return; }

@@ -34,7 +34,8 @@ export const createApp = ({ store, auth, media, people, notify, testSite, config
     // "Fourth year" and "Powered by" used to be typed on the Home page; they now belong to their festival year.
     const [home, y27] = [await store.get('PAGE', 'home'), await store.get('YEAR', '2027')];
     if (y27) {
-      const moved = { ...(y27.editionBn === undefined && home?.editionBn && { editionBn: home.editionBn, editionEn: home.editionEn ?? '' }),
+      const moved = { ...(y27.song === undefined && { song: '/assets/theme-2027.mp3' }),
+         ...(y27.editionBn === undefined && home?.editionBn && { editionBn: home.editionBn, editionEn: home.editionEn ?? '' }),
         ...(y27.sponsorBn === undefined && home?.sponsorBn !== undefined && { ...Object.fromEntries(['sponsorBn', 'sponsorEn', 'sponsorAddressBn', 'sponsorAddressEn'].map((k) => [k, home[k] ?? ''])), sponsorLogo: '/assets/sponsor.jpg' }) };
       if (Object.keys(moved).length) await store.put({ ...y27, ...moved });
     }
@@ -252,6 +253,10 @@ ${message}
       Object.assign(y, { sponsorBn: r.text(body.sponsorBn, 200, 'Name (Bangla)'), sponsorEn: r.text(body.sponsorEn, 200, 'Name (English)'), sponsorAddressBn: r.text(body.sponsorAddressBn, 300, 'Address (Bangla)'), sponsorAddressEn: r.text(body.sponsorAddressEn, 300, 'Address (English)'), sponsorLogo: r.image(body.sponsorLogo) });
       await store.put(y); return strip(y);
     },
+    'PUT /admin/years/:id/song': async ({ id, body }) => { // an empty one takes the song away
+      const y = await store.get('YEAR', r.year(id)); if (!y) throw new Bad('Not found', 404); const old = y.song; y.song = r.songFile(body.song);
+      await store.put(y); if (old !== y.song && old?.startsWith('/media/')) await media.remove(old); return strip(y);
+    },
     'POST /admin/shows': async ({ body }) => {
       const s = await readShow(body);
       let id = slug(s.titleEn) || 'show'; 
@@ -303,6 +308,11 @@ ${message}
     'POST /admin/upload/video': async ({ body }) => {
       const type = r.oneOf(body.type, ['video/mp4', 'video/webm'], 'Video type'); const size = r.int(body.size, r.MAX_VIDEO, 'Video size'); if (!size) throw new Bad('Video is empty');
       const key = `media/${randomUUID()}.${type.slice(6)}`; return { file: `/${key}`, url: await media.place(key, type, size) };
+    },
+
+    'POST /admin/upload/song': async ({ body }) => {
+      const type = r.oneOf(body.type, Object.keys(r.SONG_TYPES), 'Song type'); const size = r.int(body.size, r.MAX_SONG, 'Song size'); if (!size) throw new Bad('Song is empty');
+      const key = `media/${randomUUID()}.${r.SONG_TYPES[type]}`; return { file: `/${key}`, url: await media.place(key, type, size) };
     },
 
     'GET /admin/requests': async () => {
