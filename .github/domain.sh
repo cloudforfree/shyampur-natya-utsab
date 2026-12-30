@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Decides whether this deployment uses the real domain. Writes attach, name and zone_id.
+# Decides whether this deployment uses the real domain. Writes attach, name and certificate_arn.
 # If anything is not ready it says so and the site simply stays on its CloudFront link.
 set -euo pipefail
 say() { echo "$1"; echo "$1" >> "$GITHUB_STEP_SUMMARY"; }
@@ -13,16 +13,21 @@ if ! echo "$name" | grep -Eq '^([a-z0-9-]+\.)+[a-z]{2,}$'; then echo "::error::D
 
 cd infra/domain
 terraform init -input=false -backend-config="bucket=$STATE_BUCKET" -backend-config="key=domain/terraform.tfstate" -backend-config="region=$AWS_REGION" -backend-config="use_lockfile=true" > /dev/null
-TF_VAR_region=$AWS_REGION TF_VAR_domain_name=$name terraform apply -input=false -auto-approve
-zone=$(terraform output -raw zone_id)
+TF_VAR_domain_name=$name terraform apply -input=false -auto-approve
+certificate=$(terraform output -raw certificate_arn)
+status() { aws acm describe-certificate --region us-east-1 --certificate-arn "$certificate" --query Certificate.Status --output text; }
 
-wanted=$(terraform output -json name_servers | jq -r '.[]' | sort)
-found=$(dig +short NS "$name" @1.1.1.1 | sed 's/\.$//' | tr '[:upper:]' '[:lower:]' | sort)
-if [ "$wanted" != "$found" ]; then
-  say "### One step left for $name"
-  say "In GoDaddy, copy any records you still need (such as email) into Route 53 first. Then change the nameservers to these four and run this deployment again:"
-  say '```'; say "$wanted"; say '```'
-  say "Until then the site stays on its CloudFront link."; exit 0
+now=$(status)
+for _ in $(seq "${TRIES:-6}"); do [ "$now" = PENDING_VALIDATION ] || break; sleep "${PAUSE:-10}"; now=$(status); done
+if [ "$now" = PENDING_VALIDATION ]; then
+  say "### Next step for $name: add these two records in Cloudflare"
+  say "They only prove to Amazon that the domain is yours. The old website and email are not affected."
+  say ''
+  say '| Type | Name | Target | Proxy |'; say '|---|---|---|---|'
+  terraform output -json proof | jq -r '.[] | "| CNAME | \(.name | rtrimstr(".")) | \(.value | rtrimstr(".")) | DNS only (grey cloud) |"' | sort -u | while read -r row; do say "$row"; done
+  say ''
+  say "Wait about 10 minutes, then run this deployment again. Until then the site stays on its CloudFront link."; exit 0
 fi
-{ echo "attach=true"; echo "name=$name"; echo "zone_id=$zone"; } >> "$GITHUB_OUTPUT"
-say "Domain is on: $name"
+if [ "$now" != ISSUED ]; then echo "::error::The certificate for $name is $now. Nothing about the website was changed by this step."; exit 1; fi
+{ echo "attach=true"; echo "name=$name"; echo "certificate_arn=$certificate"; } >> "$GITHUB_OUTPUT"
+say "The certificate for $name is ready."

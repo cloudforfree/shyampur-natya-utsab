@@ -20,11 +20,4 @@ provider "aws" {
   default_tags { tags = local.tags }
 }
 
-# CloudFront only accepts certificates from this region.
-provider "aws" {
-  alias  = "us_east_1"
-  region = "us-east-1"
-  default_tags { tags = local.tags }
-}
-
 data "aws_caller_identity" "me" {}

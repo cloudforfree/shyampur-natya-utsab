@@ -8,7 +8,7 @@ Bangla and English festival website with an admin area. Admins change all the co
 | `api/` | The server: ticket requests, admin forms, login checks |
 | `infra/bootstrap/` | One-time setup with Terraform from your computer: AWS roles, state bucket, GitHub environments |
 | `infra/main/` | Everything for one website; used twice, for test and for live |
-| `infra/domain/` | DNS zone for the domain, made only when the domain is switched on |
+| `infra/domain/` | Security certificate for the domain, made only when the domain is switched on |
 | `dev/` | Try the site on your own computer, and the browser test |
 
 ## First-time setup
@@ -81,9 +81,13 @@ The test website opens for anyone who has its link; only the admin pages need a 
 
 In GitHub, open Settings, Secrets and variables, Actions, Variables, and add two **repository** variables: `DOMAIN_NAME` (for example `example.in`) and `ENABLE_DOMAIN` = `true`. Both are needed. Then run Deploy on `master`.
 
-1. The first run makes the DNS zone and lists four nameservers in the run summary. The site stays on its CloudFront link.
-2. Copy any DNS records you still need, such as email (MX, TXT), into Route 53. Then change the nameservers in GoDaddy to those four. **From that moment the old website on the domain stops showing.**
-3. When the change has spread, run Deploy on `master` again. The domain and `www` now open the live site. The test site keeps its CloudFront link.
+The domain's DNS stays in Cloudflare. Nameservers and email records (MX, TXT) are never changed.
+
+1. The first run asks Amazon for a security certificate and lists two CNAME records in the run summary. Add them in Cloudflare as **DNS only** (grey cloud). The old website keeps working.
+2. After about 10 minutes, run Deploy on `master` again. The live site now accepts the domain, and the summary lists the last two records.
+3. In Cloudflare, change the records of `@` and `www` to those. **From that moment the domain shows this website instead of the old one.** The test site keeps its CloudFront link.
+
+Keep the two records from step 1, because Amazon uses them to renew the certificate. Before switching the domain off, point `@` and `www` somewhere else first.
 
 Remove `ENABLE_DOMAIN` or set it to `false`, and the next deployment goes back to the CloudFront link.
 
