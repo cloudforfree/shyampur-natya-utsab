@@ -78,13 +78,17 @@ export const createApp = ({ store, auth, media, people, notify, testSite, config
       shows: shows.map(strip).sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
       pages: Object.fromEntries(pages.map((p) => [p.sk, strip(p)])),
       team: team.map(strip).sort((a, b) => a.order - b.order),
-      photos: photos.map(strip).sort((a, b) => a.order - b.order), albums: albums.map(strip).sort((a, b) => a.order - b.order), films: films.map(strip).sort((a, b) => b.order - a.order),
+      photos: photos.map(strip).sort((a, b) => a.order - b.order), albums: albums.map((a) => ({ ...strip(a), type: albumType(a, photos) })).sort((a, b) => a.order - b.order), films: films.map(strip).sort((a, b) => b.order - a.order),
       likes: Object.fromEntries(likes.map((l) => [l.sk, { likes: l.likes ?? 0, comments: l.comments ?? 0 }])),
     };
   };
 
   /** A photo without an album, or whose album is gone, is shown under "All other". */
-  const albumFor = async (id, year) => { if (!id) return ''; const a = await store.get('ALBUM', r.id(id)); if (!a || a.year !== year) throw new Bad('That album is not there any more. Please refresh the page'); return a.id; };
+  const typeOf = (p) => (p.video || p.file ? 'videos' : 'photos');
+  /** An album holds either photos or videos. One made before that choice existed is a video album only if nothing but videos is in it. */
+  const albumType = (a, photos) => { if (a.type) return a.type; const inside = photos.filter((p) => p.album === a.id); return inside.length && inside.every((p) => typeOf(p) === 'videos') ? 'videos' : 'photos'; };
+  const findAlbum = async (id) => { const a = await store.get('ALBUM', r.id(id)); if (!a) throw new Bad('That album is not there any more. Please refresh the page'); return { ...a, type: a.type ?? albumType(a, await store.list('PHOTO')) }; };
+  const albumFor = async (id, p) => { if (!id) return ''; const a = await findAlbum(id); if (a.year !== p.year) throw new Bad('That album belongs to another year'); if (a.type !== typeOf(p)) throw new Bad(a.type === 'videos' ? 'That album is for videos' : 'That album is for photos'); return a.id; };
 
   // A drama with a 2028 date starts the 2028 festival by itself.
   const readShow = async (body) => {
@@ -284,24 +288,24 @@ ${message}
     'POST /admin/photos': async ({ body }) => {
       const id = randomUUID(); const src = r.image(body.src); const video = r.youtube(body.video); const file = r.videoFile(body.file); // src is the still picture of an uploaded video
       if (video ? src || file : !src) throw new Bad('Add a photo, a video or a YouTube link');
-      const year = r.year(body.year); const p = { id, year, album: await albumFor(body.album, year), src, video, ...(file && { file }), captionBn: r.text(body.captionBn, 2000, 'Description (Bangla)'), captionEn: r.text(body.captionEn, 2000, 'Description (English)'), order: now() };
+      const year = r.year(body.year); const p = { id, year, album: await albumFor(body.album, { year, video, file }), src, video, ...(file && { file }), captionBn: r.text(body.captionBn, 2000, 'Description (Bangla)'), captionEn: r.text(body.captionEn, 2000, 'Description (English)'), order: now() };
       await store.put({ pk: 'PHOTO', sk: id, ...p }); return p;
     },
     'PUT /admin/photos/:id': async ({ id, body }) => {
       const p = await store.get('PHOTO', r.id(id)); if (!p) throw new Bad('Not found', 404);
       p.captionBn = r.text(body.captionBn, 2000, 'Description (Bangla)'); p.captionEn = r.text(body.captionEn, 2000, 'Description (English)');
-      if ('album' in body) p.album = await albumFor(body.album, p.year);
+      if ('album' in body) p.album = await albumFor(body.album, p);
       await store.put(p); return strip(p);
     },
     'POST /admin/photos/move': async ({ body }) => {
       if (!Array.isArray(body.ids) || !body.ids.length || body.ids.length > 1000) throw new Bad('Tick the photos or videos first'); const ids = [...new Set(body.ids.map(r.id))]; let moved = 0;
-      const album = body.album ? await store.get('ALBUM', r.id(body.album)) : null; if (body.album && !album) throw new Bad('That album is not there any more. Please refresh the page');
-      for (let i = 0; i < ids.length; i += 25) await Promise.all(ids.slice(i, i + 25).map(async (id) => { const p = await store.get('PHOTO', id); if (p && (!album || album.year === p.year)) { p.album = album?.id ?? ''; await store.put(p); moved++; } }));
+      const album = body.album ? await findAlbum(body.album) : null;
+      for (let i = 0; i < ids.length; i += 25) await Promise.all(ids.slice(i, i + 25).map(async (id) => { const p = await store.get('PHOTO', id); if (p && (!album || (album.year === p.year && album.type === typeOf(p)))) { p.album = album?.id ?? ''; await store.put(p); moved++; } }));
       return { moved };
     },
     'PUT /admin/albums/:id': async ({ id, body }) => {
-      const old = id === 'new' ? null : await store.get('ALBUM', r.id(id)); if (id !== 'new' && !old) throw new Bad('Not found', 404);
-      const a = { id: old?.id ?? randomUUID(), year: old?.year ?? r.year(body.year), ...r.album(body), order: old?.order ?? now() }; await store.put({ pk: 'ALBUM', sk: a.id, ...a }); return a;
+      const old = id === 'new' ? null : await findAlbum(id);
+      const a = { id: old?.id ?? randomUUID(), year: old?.year ?? r.year(body.year), type: old?.type ?? r.oneOf(body.type, ['photos', 'videos'], 'Type of album'), ...r.album(body), order: old?.order ?? now() }; await store.put({ pk: 'ALBUM', sk: a.id, ...a }); return a;
     },
     'DELETE /admin/albums/:id': async ({ id }) => { await store.del('ALBUM', r.id(id)); return { ok: true }; }, // only the album; its photos go to "All other"
 
