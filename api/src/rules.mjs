@@ -64,6 +64,7 @@ export const image = (v) => {
 };
 /** A video file that an admin uploaded. */
 export const MAX_VIDEO = 200 * 1024 * 1024;
+export const MAX_FILM = 2 * 1024 * 1024 * 1024; // a recorded play in Our Collections
 export const videoFile = (v) => { const s = text(v, 200, 'Video'); if (s && !/^\/media\/[0-9a-f-]{36}\.(mp4|webm)$/.test(s)) throw new Bad('Video is not valid'); return s; };
 /** A theme song: one that an admin uploaded, or the first one, which comes with the website. */
 export const MAX_SONG = 20 * 1024 * 1024; export const SONG_TYPES = { 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/wav': 'wav' };
@@ -75,6 +76,20 @@ export const youtube = (v) => {
   const m = s.match(/^(?:https?:\/\/)?(?:www\.|m\.)?(?:youtu\.be\/|youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})(?:[?&#/].*)?$/) || s.match(/^([\w-]{11})$/);
   if (!m) throw new Bad('That is not a YouTube link');
   return m[1];
+};
+/** An album in the gallery. One of the two names is enough; the website then shows that one in both languages. */
+export const album = (b) => {
+  const a = { nameBn: text(b.nameBn, 80, 'Album name (Bangla)'), nameEn: text(b.nameEn, 80, 'Album name (English)') }; if (!a.nameBn && !a.nameEn) throw new Bad('Please type a name for the album'); return a;
+};
+/** A public Facebook video or reel, written the way Facebook's own player wants it. Short links ({ short }) must be followed first. */
+export const facebookVideo = (v) => {
+  let u; try { u = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`); } catch { return null; } if (u.port || u.username) return null;
+  const host = u.hostname.replace(/^(www|m|web|mbasic)\./, ''); const at = u.pathname.replace(/\/+$/, '');
+  if (host === 'fb.watch' && /^\/[\w-]+$/.test(at)) return { short: `https://fb.watch${at}/` }; if (host !== 'facebook.com') return null;
+  if (/^\/share\/([vr]\/)?[\w-]+$/.test(at)) return { short: `https://www.facebook.com${at}/` };
+  const id = /^\/(watch|watch\/live|video\.php)$/.test(at) ? u.searchParams.get('v') : null; if (/^\d+$/.test(id ?? '')) return { url: `https://www.facebook.com/watch/?v=${id}` };
+  const reel = at.match(/^\/reel\/(\d+)$/); if (reel) return { url: `https://www.facebook.com/reel/${reel[1]}` };
+  const m = at.match(/^\/([\w.-]+)\/videos\/(?:[^/]+\/)?(\d+)$/); return m ? { url: `https://www.facebook.com/${m[1]}/videos/${m[2]}/` } : null;
 };
 /** The festival's own Facebook page or YouTube channel. Tracking bits at the end of a copied link are dropped. */
 const SOCIAL = { facebook: ['Facebook', /^((www|m|web)\.)?(facebook\.com|fb\.com|fb\.me)$/], youtube: ['YouTube', /^((www|m)\.)?youtube\.com$/] };

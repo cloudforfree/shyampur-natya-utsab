@@ -25,7 +25,7 @@ export const privacy = {
 একই জায়গা থেকে অতিরিক্ত অনুরোধ আটকাতে আপনার ইন্টারনেট ঠিকানার একটি সাংকেতিক রূপ অল্প সময়ের জন্য রাখা হয়।
 
 ## অন্য পরিষেবা
-অক্ষরের ছাঁদ আসে Google থেকে, আর ভিডিও ও ভিডিওর ছবি YouTube থেকে। তারা আপনার ইন্টারনেট ঠিকানা দেখতে পারে এবং তাদের নিজেদের নীতি মেনে চলে।
+অক্ষরের ছাঁদ আসে Google থেকে, আর ভিডিও ও ভিডিওর ছবি YouTube থেকে। কিছু ভিডিও Facebook থেকে আসে, শুধু যখন আপনি সেটি চালান। তারা আপনার ইন্টারনেট ঠিকানা দেখতে পারে এবং তাদের নিজেদের নীতি মেনে চলে।
 
 ## ছোটরা
 বয়স ১৮-র কম হলে বাবা, মা বা অভিভাবককে ফর্ম পূরণ করতে বা অ্যাকাউন্ট খুলতে বলুন।
@@ -56,7 +56,7 @@ The language and colours you chose, and whether you have visited before, so that
 We keep a scrambled form of your internet address for a short time, to stop too many requests coming from one place.
 
 ## Other services
-Fonts come from Google, and videos and their pictures come from YouTube. They can see your internet address and follow their own policies.
+Fonts come from Google, and videos and their pictures come from YouTube. Some videos come from Facebook, only when you play them. They can see your internet address and follow their own policies.
 
 ## Children
 If you are under 18, please ask a parent or guardian to fill in the form or make the account.
@@ -126,4 +126,4 @@ If these terms change, the new version will be on this page. If you have a quest
 };
 
 // Fingerprints of earlier drafts. A saved page that still matches is swapped for the new draft; one that an admin has edited is left alone.
-export const oldDrafts = {"privacy": {"bodyBn": ["5e541a819a852ad8", "03dd8276602cb1d2", "4d32cf51c87e35cf", "1f50af09b2f570f8", "346e7308634e8986", "6505a76af13433b4", "ab342df7150e1a8c"], "bodyEn": ["1b53ff7546e1fd08", "54b061edc86008f0", "cf7bb3336946cc54", "34ffa3552321df99", "ea8656ee8eefa2d2", "16cd283425b91d63", "5bb4563f6d75d583"]}, "terms": {"bodyBn": ["c18170718b7742d2", "2309af4d6d4a8f1f", "d08c599253da028c", "9098017d1698a602"], "bodyEn": ["9ce5e069a6147920", "b4bf5fabead51776", "310395b25a9fe62b", "fef0266f5eedab6c"]}};
+export const oldDrafts = {"privacy": {"bodyBn": ["5e541a819a852ad8", "03dd8276602cb1d2", "4d32cf51c87e35cf", "1f50af09b2f570f8", "346e7308634e8986", "6505a76af13433b4", "ab342df7150e1a8c", "1f6ea654a1d61a3f"], "bodyEn": ["1b53ff7546e1fd08", "54b061edc86008f0", "cf7bb3336946cc54", "34ffa3552321df99", "ea8656ee8eefa2d2", "16cd283425b91d63", "5bb4563f6d75d583", "46960e04137de17a"]}, "terms": {"bodyBn": ["c18170718b7742d2", "2309af4d6d4a8f1f", "d08c599253da028c", "9098017d1698a602"], "bodyEn": ["9ce5e069a6147920", "b4bf5fabead51776", "310395b25a9fe62b", "fef0266f5eedab6c"]}};

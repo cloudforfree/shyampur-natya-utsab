@@ -44,7 +44,7 @@ resource "aws_cloudfront_response_headers_policy" "main" {
       content_security_policy = join("; ", [
         "default-src 'self'", "script-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com", "font-src https://fonts.gstatic.com",
-        "img-src 'self' data: blob: https://i.ytimg.com", "frame-src https://www.youtube-nocookie.com",
+        "img-src 'self' data: blob: https://i.ytimg.com", "frame-src https://www.youtube-nocookie.com https://www.facebook.com",
         "media-src 'self' blob:",
         "connect-src 'self' https://cognito-idp.${var.region}.amazonaws.com https://${aws_s3_bucket.this["media"].id}.s3.${var.region}.amazonaws.com", # the bucket: only for uploading videos
       ])

@@ -2,7 +2,7 @@ import { $, api, day, html, lang, raw, started, time, toast } from './lib.js';
 import { app, forget, go, postName, reload } from './app.js';
 
 let box; let me; let edit = {}; let tab;
-const TABS = [['overview', 'Overview'], ['programmes', 'Add Programmes'], ['gallery', 'Gallery'], ['team', 'Our team'], ['contact', 'Contact us'], ['pages', 'Page text'], ['sponsor', 'Powered by'], ['song', 'Theme song'], ['requests', 'Ticket requests'], ['offers', 'Offers of support'], ['comments', 'Comments']];
+const TABS = [['overview', 'Overview'], ['programmes', 'Add Programmes'], ['gallery', 'Gallery'], ['collections', 'Our Collections'], ['team', 'Our team'], ['contact', 'Contact us'], ['pages', 'Page text'], ['sponsor', 'Powered by'], ['song', 'Theme song'], ['requests', 'Ticket requests'], ['offers', 'Offers of support'], ['comments', 'Comments']];
 const sel = (on) => (on ? raw('selected') : '');
 const f = (label, name, value = '', more = '') => html`<label class="field"><span>${label}</span><input name="${name}" value="${value}" ${raw(more)}></label>`;
 const area = (label, name, value = '') => html`<label class="field"><span>${label}</span><textarea name="${name}" maxlength="4000">${value}</textarea></label>`;
@@ -64,9 +64,31 @@ const views = {
       ${cats.length > 0 && html`<section><h2>Your own ticket categories</h2>${cats.map((c) => html`<div class="item-row"><div class="grow">${c.nameBn} (${c.nameEn})</div>${act('Remove', 'removeCategory', c.id)}</div>`)}</section>`}`;
   },
   gallery() {
-    const years = held['/admin/years']; const y = years.find((x) => x.year === edit.year) ?? years[0]; edit.year = y.year; const list = app.data.photos.filter((p) => p.year === y.year);
-    return html`<h1>Gallery</h1><div class="row end">${yearSelect(years, y.year)}<label class="btn">Upload photos<input type="file" accept="image/*" multiple hidden data-gallery></label><label class="btn">Upload a video<input type="file" accept="video/*" hidden data-film></label></div><ul class="soft formats"><li><b>Photos:</b> JPG, PNG or WebP. Any size; they are made smaller for you.</li><li><b>Videos:</b> MP4, MOV or WebM, up to 5 minutes. iPhone and Mac videos usually work. One that would not play on every phone is converted here first, which takes as long as the video itself.</li><li><b>Longer videos:</b> put them on YouTube and add the link.</li></ul><form class="row end" data-save="video">${f('YouTube link', 'video', '', 'placeholder="https://youtu.be/…" required')}<button class="btn line">Add YouTube video</button>${err}</form>
-      ${[['Photos', list.filter((p) => !p.video && !p.file)], ['Videos', list.filter((p) => p.video || p.file)]].filter(([, part]) => part.length).map(([name, part]) => html`<section class="stack"><h2>${name} (${part.length})</h2><div class="photos edit">${part.map((p) => html`<form class="card stack s" data-save="caption" data-id="${p.id}">${p.file && html`<video class="film" controls playsinline preload="none" poster="${p.src}" src="${p.file}"></video>`}<img ${p.file ? raw('hidden') : ''} src="${p.src || `https://i.ytimg.com/vi/${p.video}/hqdefault.jpg`}" alt="" loading="lazy">${['Bn', 'En'].map((l) => html`<label class="field"><span>Description (${l === 'Bn' ? 'Bangla' : 'English'})</span><textarea name="caption${l}" rows="5" maxlength="2000">${p[`caption${l}`]}</textarea></label>`)}${err}<div class="row"><button class="btn sm">Save</button>${act('Remove', 'removePhoto', p.id)}</div></form>`)}</div></section>`)}${!list.length && html`<p class="soft">No photos or videos for ${y.year} yet. The description of the year is under Add Programmes, Festival years.</p>`}`;
+    const years = held['/admin/years']; const y = years.find((x) => x.year === edit.year) ?? years[0]; edit.year = y.year; const list = app.data.photos.filter((p) => p.year === y.year); const albums = app.data.albums.filter((a) => a.year === y.year);
+    const film = (p) => !!(p.video || p.file); const at = (p) => (albums.some((a) => a.id === p.album) ? p.album : 'other'); const names = [...albums.map((a) => [a.id, a.nameEn || a.nameBn]), ['other', 'All other']]; const pick = (now) => names.map(([k, l]) => html`<option value="${k === 'other' ? '' : k}" ${sel(k === (now || 'other'))}>${l}</option>`);
+    if (!names.some(([k]) => k === edit.album)) edit.album = ''; if (!albums.some((a) => a.id === edit.into)) edit.into = ''; edit.ticks = new Set([...(edit.ticks ?? [])].filter((id) => list.some((p) => p.id === id)));
+    const seen = list.filter((p) => (!edit.album || at(p) === edit.album) && (!edit.kind || film(p) === (edit.kind === 'videos')));
+    return html`<h1>Gallery</h1><div class="row end">${yearSelect(years, y.year)}</div>
+      <section class="card stack"><h2>Albums in ${y.year}</h2><p class="soft">Photos and videos without an album are shown under “All other”. Removing an album never removes its photos; they go back to “All other”.</p>
+        <div>${albums.map((a) => html`<form class="album-row" data-save="album" data-id="${a.id}">${f('Album name (Bangla)', 'nameBn', a.nameBn, 'maxlength="80"')}${f('Album name (English)', 'nameEn', a.nameEn, 'maxlength="80"')}<span class="dim">${list.filter((p) => at(p) === a.id).length} inside</span><div class="row"><button class="btn sm">Save</button>${act('Remove', 'removeAlbum', a.id)}</div>${err}</form>`)}
+        <form class="album-row" data-save="album" data-id="new">${f('New album (Bangla)', 'nameBn', '', 'maxlength="80"')}${f('New album (English)', 'nameEn', '', 'maxlength="80"')}<button class="btn sm">Add album</button>${err}</form></div></section>
+      <section class="card stack"><h2>Add photos and videos</h2><label class="field"><span>Put them in this album</span><select data-into>${pick(edit.into)}</select></label><div class="row"><label class="btn">Upload photos<input type="file" accept="image/*" multiple hidden data-gallery></label><label class="btn">Upload a video<input type="file" accept="video/*" hidden data-film></label></div><ul class="soft formats"><li><b>Photos:</b> JPG, PNG or WebP. Any size; they are made smaller for you.</li><li><b>Videos:</b> MP4, MOV or WebM, up to 5 minutes. iPhone and Mac videos usually work. One that would not play on every phone is converted here first, which takes as long as the video itself.</li><li><b>Longer videos:</b> put them on YouTube and add the link, or add a recorded play under Our Collections.</li></ul><form class="row end" data-save="video">${f('YouTube link', 'video', '', 'placeholder="https://youtu.be/…" required')}<button class="btn line">Add YouTube video</button>${err}</form></section>
+      ${list.length > 0 && html`<section class="stack"><h2>Sort into albums</h2><div class="row end"><label class="field"><span>Album</span><select data-seealbum><option value="">All albums</option>${names.map(([k, l]) => html`<option value="${k}" ${sel(k === edit.album)}>${l} (${list.filter((p) => at(p) === k).length})</option>`)}</select></label><label class="field"><span>Show</span><select data-seekind>${[['', 'All'], ['photos', 'Photos'], ['videos', 'Videos']].map(([k, l]) => html`<option value="${k}" ${sel(k === (edit.kind ?? ''))}>${l}</option>`)}</select></label></div>
+      ${seen.length ? html`<p class="soft">Tick the ones that belong together, then choose their album at the bottom of the screen.</p>` : html`<p class="soft">Nothing here.</p>`}
+      ${[['Photos', seen.filter((p) => !film(p))], ['Videos', seen.filter(film)]].filter(([, part]) => part.length).map(([name, part]) => html`<section class="stack"><h2>${name} (${part.length})</h2><div class="photos edit">${part.map((p) => html`<form class="card stack s" data-save="caption" data-id="${p.id}"><label class="tick"><input type="checkbox" data-tick="${p.id}" ${edit.ticks.has(p.id) ? raw('checked') : ''}>Tick this ${film(p) ? 'video' : 'photo'}</label>${p.file && html`<video class="film" controls playsinline preload="none" poster="${p.src}" src="${p.file}"></video>`}<img ${p.file ? raw('hidden') : ''} src="${p.src || `https://i.ytimg.com/vi/${p.video}/hqdefault.jpg`}" alt="" loading="lazy"><label class="field"><span>Album</span><select name="album">${pick(at(p))}</select></label>${['Bn', 'En'].map((l) => html`<label class="field"><span>Description (${l === 'Bn' ? 'Bangla' : 'English'})</span><textarea name="caption${l}" rows="5" maxlength="2000">${p[`caption${l}`]}</textarea></label>`)}${err}<div class="row"><button class="btn sm">Save</button>${act('Remove', 'removePhoto', p.id)}</div></form>`)}</div></section>`)}
+      ${seen.length > 0 && html`<div class="tickbar"><b data-ticked>${edit.ticks.size} ticked</b><button type="button" class="btn line sm" data-act="tickAll">Tick all shown</button><button type="button" class="btn line sm" data-act="tickNone">Clear</button><label class="field"><span>Move to</span><select data-moveto>${pick(edit.moveTo)}</select></label><button type="button" class="btn sm" data-act="moveTicked">Move</button></div>`}</section>`}
+      ${!list.length && html`<p class="soft">No photos or videos for ${y.year} yet. The description of the year is under Add Programmes, Festival years.</p>`}`;
+  },
+  collections() {
+    const { films } = app.data; const c = films.find((x) => x.id === edit.film); const title = (x) => x.titleEn || x.titleBn; const from = (x) => (x.youtube ? 'YouTube' : x.facebook ? 'Facebook' : 'Uploaded video');
+    const form = html`<form class="card stack" data-save="film" data-id="${c?.id ?? 'new'}" id="edit"><h2>${c ? `Edit ${title(c)}` : 'Add a play or film'}</h2>${pair('Title', 'title', c)}
+      ${f('YouTube or Facebook link', 'link', c?.youtube ? `https://youtu.be/${c.youtube}` : c?.facebook, 'maxlength="500" inputmode="url" placeholder="https://youtu.be/… or https://www.facebook.com/…/videos/…"')}
+      <div class="stack s"><b>Or upload the video</b><div class="row"><label class="btn line">Choose a video<input type="file" accept="video/*" hidden data-filmfile></label><span class="soft" data-filmname>${c?.file ? 'A video is uploaded.' : 'No video chosen.'}</span></div><input type="hidden" name="file" value="${c?.file}"></div>
+      <ul class="soft formats"><li><b>YouTube</b> is best for a full play. It plays smoothly on slow phones. The video can be “Unlisted”, but not “Private”, and embedding must be allowed.</li><li><b>Facebook:</b> the video must be Public. Open it in a browser and copy the link from the address bar.</li><li><b>Upload:</b> MP4, MOV or WebM up to 2 GB. Keep this page open until it finishes; a full play can take a long time.</li></ul>
+      ${pair('Description', 'note', c, true)}<div class="stack s"><b>Cover picture (optional)</b><div class="row" data-photo><img class="thumb" ${c?.cover ? '' : raw('hidden')} src="${c?.cover}" alt=""><input type="hidden" name="cover" value="${c?.cover}"><label class="btn line">Choose a picture<input type="file" accept="image/*" hidden data-width="1280"></label></div><p class="soft">Facebook gives no picture, so a cover helps there. For an uploaded video one is made for you.</p></div>
+      ${err}<div class="row"><button class="btn">${c ? 'Save changes' : 'Add to Our Collections'}</button>${c && act('Cancel', 'cancelFilm')}</div></form>`;
+    if (c) return html`<h1>Our Collections</h1>${form}`;
+    return html`<h1>Our Collections</h1><p class="soft">Recorded plays and films. Visitors watch them on the website, newest first.</p>${films.length > 0 && html`<div>${films.map((x) => html`<div class="play-row film-row">${(x.cover || x.youtube) ? html`<img class="thumb" src="${x.cover || `https://i.ytimg.com/vi/${x.youtube}/hqdefault.jpg`}" alt="">` : html`<span class="thumb"></span>`}<div class="grow"><b>${title(x)}</b><div class="dim small">${from(x)}</div><a class="small" href="/collections/${x.id}">Open on the website</a></div><div class="row">${act('Edit', 'editFilm', x.id)}${act('Remove', 'removeFilm', x.id)}</div></div>`)}</div>`}${form}`;
   },
   team() {
     const { team, settings: { posts } } = app.data; const m = team.find((x) => x.id === edit.member);
@@ -199,14 +221,14 @@ const convert = async (v) => {
     return new Blob(parts, { type: type.split(';')[0] });
   } catch { throw new Error(`The video could not be converted. ${YOUTUBE}`); } finally { on = false; clearInterval(tell); document.removeEventListener('visibilitychange', hide); sound.close(); }
 };
-const uploadVideo = async (file) => {
+const uploadVideo = async (file, isFilm) => {
   toast('Preparing the video…'); const { v, close } = await openVideo(file); let still; let ready = file;
   try {
-    const asIs = file.size <= 200 * MB && await playsEverywhere(file); if (!asIs && !(v.duration <= 300)) throw new Error(`That video is longer than 5 minutes. ${YOUTUBE}`);
+    const asIs = file.size <= (isFilm ? 2048 : 200) * MB && await playsEverywhere(file); if (!asIs && !(v.duration <= 300)) throw new Error(isFilm ? `That video is larger than 2 GB, or would not play on every phone. ${YOUTUBE}` : `That video is longer than 5 minutes. ${YOUTUBE}`);
     still = await cover(v); if (!asIs) ready = await convert(v);
   } finally { close(); }
   const type = ready.type === 'video/webm' ? 'video/webm' : 'video/mp4';
-  const { url, file: path } = await api('POST', '/admin/upload/video', { type, size: ready.size });
+  const { url, file: path } = await api('POST', '/admin/upload/video', { type, size: ready.size, ...(isFilm && { film: true }) });
   await put(url, ready, type, 'video');
   return { file: path, src: await sendJpeg(still) };
 };
@@ -233,12 +255,15 @@ const SAVE = {
     const crew = [...form.querySelectorAll('[data-crew]')].map((r) => Object.fromEntries([...r.querySelectorAll('[data-c]')].map((i) => [i.dataset.c, i.value.trim()]))).filter((c) => Object.values(c).some(Boolean));
     const { date, time, ...rest } = v; const s = await api(edit.show ? 'PUT' : 'POST', `/admin/shows${edit.show ? `/${edit.show}` : ''}`, { ...rest, startsAt: `${date}T${time}`, prices, crew }); edit = { year: s.year }; await saved('Drama published'); $('#work h1').scrollIntoView();
   },
-  video: async (v) => { await api('POST', '/admin/photos', { year: edit.year, ...v }); await saved(); },
+  video: async (v) => { await api('POST', '/admin/photos', { year: edit.year, album: edit.into, ...v }); await saved(); },
+  album: async (v, form) => { const a = await api('PUT', `/admin/albums/${form.dataset.id}`, { ...v, year: edit.year }); if (form.dataset.id === 'new') { edit.into = a.id; edit.moveTo = a.id; } await saved(form.dataset.id === 'new' ? 'Album added' : 'Saved'); },
+  film: async (v, form) => { if (v.link) v.file = ''; await api('PUT', `/admin/films/${form.dataset.id}`, v); edit = { year: edit.year }; await saved('Published in Our Collections'); $('#work h1').scrollIntoView(); },
   caption: async (v, form) => { await api('PUT', `/admin/photos/${form.dataset.id}`, v); await saved(); },
   member: async (v) => { await api('PUT', `/admin/team/${edit.member ?? 'new'}`, v); edit.member = null; await saved(); },
   post: async (v) => { await api('POST', '/admin/posts', v); await saved('Post added'); },
   page: async (v, form) => { await api('PUT', `/admin/pages/${form.dataset.id}`, v); await saved('Published'); },
 };
+const countTicks = () => { $('[data-ticked]').textContent = `${edit.ticks.size} ticked`; };
 const sure = (what) => confirm(`Remove ${what}? This cannot be undone.`);
 const ACT = {
   signOut: async () => { held = {}; me = null; forget(); await go('/', true); },
@@ -254,6 +279,10 @@ const ACT = {
   up: async (id) => { await api('POST', `/admin/team/${id}/up`, {}); await saved('Moved'); }, page: async (id) => { edit.page = id; await draw(); },
   approve: async (id) => { await api('PUT', `/admin/comments/${id}`, { status: 'approved' }); await saved('Approved'); }, hide: async (id) => { await api('PUT', `/admin/comments/${id}`, { status: 'hidden' }); await saved('Hidden'); }, dropComment: async (id) => { if (sure('this comment')) { await api('DELETE', `/admin/comments/${id}`); await saved('Removed'); } },
   removeSong: async (id) => { if (sure(id)) { await api('PUT', `/admin/years/${id}/song`, { song: '' }); await saved('Removed'); } },
+  removeAlbum: async (id) => { if (confirm('Remove this album? Its photos and videos stay, under “All other”.')) { await api('DELETE', `/admin/albums/${id}`); await saved('Album removed'); } },
+  tickAll: async () => { for (const b of box.querySelectorAll('[data-tick]')) { b.checked = true; edit.ticks.add(b.dataset.tick); } countTicks(); }, tickNone: async () => { for (const b of box.querySelectorAll('[data-tick]')) b.checked = false; edit.ticks.clear(); countTicks(); },
+  moveTicked: async () => { if (!edit.ticks.size) throw new Error('Tick the photos or videos first.'); const { moved } = await api('POST', '/admin/photos/move', { ids: [...edit.ticks], album: $('[data-moveto]').value }); edit.ticks.clear(); await saved(`${moved} moved`); },
+  editFilm: async (id) => { edit.film = id; await draw(); $('#work h1').scrollIntoView(); }, cancelFilm: async () => { edit.film = null; await draw(); $('#work h1').scrollIntoView(); }, removeFilm: async (id) => { if (sure('this from Our Collections')) { await api('DELETE', `/admin/films/${id}`); await saved('Removed'); } },
   removePhone: async (id) => { if (sure(id)) { await api('POST', '/admin/phones/remove', { phone: id }); await saved('Removed'); } },
   removeRequest: async (id) => { if (sure('this request')) { await api('DELETE', `/admin/requests/${id}`); await saved('Removed'); } },
   called: async (id) => { await api('PUT', `/admin/offers/${id}`, { status: 'called' }); await load('/admin/offers'); await draw(); },
@@ -276,8 +305,12 @@ document.addEventListener('change', (e) => {
   if ('songfile' in d && el.files[0]) guard(async () => { const year = edit.year; const song = await uploadSong(el.files[0]); await api('PUT', `/admin/years/${year}/song`, { song }); await saved('Song published'); })();
   if ('pickyear' in d) { edit = { year: el.value }; guard(draw)(); }
   if (d.k === 'type') $('[data-newcat]', el.closest('[data-price]')).hidden = el.value !== 'new';
+  if ('tick' in d) { edit.ticks[el.checked ? 'add' : 'delete'](d.tick); countTicks(); }
+  if ('into' in d) edit.into = el.value; if ('moveto' in d) edit.moveTo = el.value;
+  if ('seealbum' in d) { edit.album = el.value; edit.ticks.clear(); guard(draw)(); } if ('seekind' in d) { edit.kind = el.value; edit.ticks.clear(); guard(draw)(); }
+  if ('filmfile' in d && el.files[0]) guard(async () => { const form = el.closest('form'); const b = $('button:not([type=button])', form); b.disabled = true; try { const v = await uploadVideo(el.files[0], true); form.elements.file.value = v.file; form.elements.link.value = ''; const p = $('[data-photo]', form); if (!form.elements.cover.value) { form.elements.cover.value = v.src; $('img', p).src = v.src; $('img', p).hidden = false; } $('[data-filmname]', form).textContent = 'Video uploaded.'; toast('Video uploaded. Now save the form.'); } finally { b.disabled = false; el.value = ''; } })();
   if ('filter' in d) { edit.filter = el.value; guard(draw)(); }
   if ('width' in d && el.files[0]) guard(async () => { toast('Uploading…'); const src = await upload(el.files[0], Number(d.width)); const p = el.closest('[data-photo]'); $('input[type=hidden]', p).value = src; const i = $('img', p); i.src = src; i.hidden = false; toast('Photo ready. Now save the form.'); })();
-  if ('film' in d && el.files[0]) guard(async () => { const { year } = edit; const v = await uploadVideo(el.files[0]); await api('POST', '/admin/photos', { year, ...v }); await saved('Video added'); })();
-  if ('gallery' in d) guard(async () => { const files = [...el.files]; for (const [i, file] of files.entries()) { toast(`Uploading ${i + 1} of ${files.length}…`); await api('POST', '/admin/photos', { year: edit.year, src: await upload(file, 1600) }); } await saved('Photos added'); })();
+  if ('film' in d && el.files[0]) guard(async () => { const { year, into } = edit; const v = await uploadVideo(el.files[0]); await api('POST', '/admin/photos', { year, album: into, ...v }); await saved('Video added'); })();
+  if ('gallery' in d) guard(async () => { const files = [...el.files]; const { year, into } = edit; for (const [i, file] of files.entries()) { toast(`Uploading ${i + 1} of ${files.length}…`); await api('POST', '/admin/photos', { year, album: into, src: await upload(file, 1600) }); } await saved('Photos added'); })();
 });
