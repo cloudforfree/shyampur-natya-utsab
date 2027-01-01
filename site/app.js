@@ -116,7 +116,7 @@ const canAsk = (s) => !s.closed && !started(s);
 const canAskNow = () => app.data.shows.filter((s) => app.data.years.some((y) => y.year === s.year) && canAsk(s));
 const askButton = (s, cls) => canAsk(s) && html`<button class="btn ${cls}" data-askfor="${s.id}" aria-label="${t('টিকিট নিতে আগ্রহী', 'Request tickets')}: ${say(s, 'title')}">${t('টিকিট নিতে আগ্রহী', 'Request tickets')}</button>`;
 const card = (s) => html`<div class="show"><a href="/show/${s.id}">${poster(s)}<span class="t"><b translate="no">${say(s, 'title')}</b><span class="dim" translate="no">${say(s, 'group')}</span><span class="gold">${day(s.startsAt)}<br>${time(s.startsAt)}</span></span></a>${askButton(s, 'sm')}</div>`;
-const isFilm = (p) => !!(p.video || p.file);
+const isFilm = (p) => !!(p.video || p.file || p.facebook);
 /** Photos first, then videos, each under its own heading. A part with nothing in it is left out. */
 const short = (p) => say(p, 'caption').slice(0, 120);
 const film = (p) => html`<video class="film" controls playsinline preload="none" poster="${p.src}" src="${p.file}" aria-label="${short(p) || t('উৎসবের ভিডিও', 'Festival video')}"></video>`;
@@ -127,7 +127,9 @@ const albumsOf = (year, type) => {
   return [...named.map((a) => ({ id: a.id, type, name: say(a, 'name'), list: list.filter((p) => p.album === a.id) })), { id: `other-${type}`, type, name: t('অন্যান্য', 'All other'), list: list.filter((p) => !named.some((a) => a.id === p.album)) }];
 };
 const albumOf = (p) => albumsOf(p.year, isFilm(p) ? 'videos' : 'photos').find((a) => a.list.includes(p));
-const still = (p) => p.src || `https://i.ytimg.com/vi/${p.video}/hqdefault.jpg`;
+const still = (p) => p.src || (p.video ? `https://i.ytimg.com/vi/${p.video}/hqdefault.jpg` : '');
+/** A Facebook video in the gallery: the same player as in Our Collections. */
+const onFacebook = (p) => reel({ facebook: p.facebook, cover: p.src, titleBn: p.captionBn?.slice(0, 80) || 'Facebook ভিডিও', titleEn: p.captionEn?.slice(0, 80) || 'Facebook video' });
 const kindPicker = () => html`<label class="field"><span>${t('কী দেখবেন', 'Show')}</span><select data-kind>${[['all', t('সব', 'All')], ['photos', t('ছবি', 'Photos')], ['videos', t('ভিডিও', 'Videos')]].map(([k, l]) => html`<option value="${k}" ${k === kind ? raw('selected') : ''}>${l}</option>`)}</select></label>`;
 const howMany = (list) => { const v = list.filter(isFilm).length; const p = list.length - v; return [p && (lang.now === 'bn' ? `${num(p)}টি ছবি` : `${p} ${p === 1 ? 'photo' : 'photos'}`), v && (lang.now === 'bn' ? `${num(v)}টি ভিডিও` : `${v} ${v === 1 ? 'video' : 'videos'}`)].filter(Boolean).join(', '); };
 /** A film in Our Collections. YouTube and Facebook load only when someone presses play, and play inside this page. */
@@ -230,10 +232,10 @@ const views = {
   },
   photo(id) {
     const p = app.data.photos.find((x) => x.id === id); if (!p) return views.missing();
-    return html`<div class="wide stack"><a href="/gallery/${p.year}/${albumOf(p).id}">← ${albumOf(p).name}, ${num(p.year)}</a><h1>${t('উৎসব', 'Festival')} ${num(p.year)}</h1>${p.video ? video(p.video, short(p)) : p.file ? film(p) : html`<img class="poster" src="${p.src}" alt="${short(p)}">`}${say(p, 'caption') && html`<p class="pre soft">${say(p, 'caption')}</p>`}${talk(`photo-${p.id}`)}</div>`;
+    return html`<div class="wide stack"><a href="/gallery/${p.year}/${albumOf(p).id}">← ${albumOf(p).name}, ${num(p.year)}</a><h1>${t('উৎসব', 'Festival')} ${num(p.year)}</h1>${p.facebook ? onFacebook(p) : p.video ? video(p.video, short(p)) : p.file ? film(p) : html`<img class="poster" src="${p.src}" alt="${short(p)}">`}${say(p, 'caption') && html`<p class="pre soft">${say(p, 'caption')}</p>`}${talk(`photo-${p.id}`)}</div>`;
   },
   gallery(y, open) {
-    const { photos, years } = app.data; const year = pickYear(y, years.find((x) => photos.some((p) => p.year === x.year))?.year); if (!year) return soon(); const figure = (p) => html`<figure>${p.video ? video(p.video, short(p)) : p.file ? film(p) : html`<a href="/photo/${p.id}"><img src="${p.src}" alt="${short(p) || t('উৎসবের ছবি', 'Festival photo')}" loading="lazy"></a>`}${say(p, 'caption') && html`<figcaption>${say(p, 'caption')}</figcaption>`}<div class="row under">${likeButton(`photo-${p.id}`)}<a href="/photo/${p.id}">${t('মন্তব্য', 'Comments')} (${num(app.data.likes[`photo-${p.id}`]?.comments ?? 0)})</a></div></figure>`;
+    const { photos, years } = app.data; const year = pickYear(y, years.find((x) => photos.some((p) => p.year === x.year))?.year); if (!year) return soon(); const figure = (p) => html`<figure>${p.facebook ? onFacebook(p) : p.video ? video(p.video, short(p)) : p.file ? film(p) : html`<a href="/photo/${p.id}"><img src="${p.src}" alt="${short(p) || t('উৎসবের ছবি', 'Festival photo')}" loading="lazy"></a>`}${say(p, 'caption') && html`<figcaption>${say(p, 'caption')}</figcaption>`}<div class="row under">${likeButton(`photo-${p.id}`)}<a href="/photo/${p.id}">${t('মন্তব্য', 'Comments')} (${num(app.data.likes[`photo-${p.id}`]?.comments ?? 0)})</a></div></figure>`;
     const none = html`<p class="notice">${kind === 'photos' ? t('এখানে কোনো ছবি নেই।', 'No photos here.') : t('এখানে কোনো ভিডিও নেই।', 'No videos here.')}</p>`;
     if (open) {
       const a = [...albumsOf(year.year, 'photos'), ...albumsOf(year.year, 'videos')].find((x) => x.id === open); if (!a) return views.missing(); const list = a.list.slice(0, unfolded[location.pathname] ?? PART); const rest = a.list.length - list.length;
@@ -241,7 +243,7 @@ const views = {
     }
     const parts = [['photos', t('ছবির অ্যালবাম', 'Photo albums')], ['videos', t('ভিডিও অ্যালবাম', 'Video albums')]].filter(([k]) => kind === 'all' || kind === k).map(([k, name]) => [name, albumsOf(year.year, k).filter((a) => a.list.length)]).filter(([, albums]) => albums.length);
     return html`<div class="stack"><div class="stack s"><h1>${t('গ্যালারি', 'Gallery')}</h1><p class="soft">${t('মঞ্চ, মহড়া আর দর্শকের মুহূর্ত, বছর ধরে সাজানো।', 'Moments from the stage, rehearsals and audience, year by year.')}</p></div><div class="row end picks">${yearPicker('/gallery', year.year)}${kindPicker()}</div><h2>${t('উৎসব', 'Festival')} ${num(year.year)}</h2>${paras(say(year, 'about'))}
-    ${parts.length ? parts.map(([name, albums]) => html`<section class="stack"><h2>${name}</h2><div class="albums">${albums.map((a) => html`<a class="album" href="/gallery/${year.year}/${a.id}"><span class="pic"><img src="${still(a.list[0])}" alt="" loading="lazy">${a.type === 'videos' && play}</span><b>${a.name}</b><span class="dim">${howMany(a.list)}</span></a>`)}</div></section>`) : photos.some((p) => p.year === year.year) ? none : soon()}</div>`;
+    ${parts.length ? parts.map(([name, albums]) => html`<section class="stack"><h2>${name}</h2><div class="albums">${albums.map((a) => html`<a class="album" href="/gallery/${year.year}/${a.id}"><span class="pic">${a.list.some(still) ? html`<img src="${still(a.list.find(still))}" alt="" loading="lazy">` : html`<span class="nopic"></span>`}${a.type === 'videos' && play}</span><b>${a.name}</b><span class="dim">${howMany(a.list)}</span></a>`)}</div></section>`) : photos.some((p) => p.year === year.year) ? none : soon()}</div>`;
   },
   collections(id) {
     const films = app.data.films ?? [];

@@ -84,10 +84,15 @@ export const createApp = ({ store, auth, media, people, notify, testSite, config
   };
 
   /** A photo without an album, or whose album is gone, is shown under "All other". */
-  const typeOf = (p) => (p.video || p.file ? 'videos' : 'photos');
+  const typeOf = (p) => (p.video || p.file || p.facebook ? 'videos' : 'photos');
   /** An album holds either photos or videos. One made before that choice existed is a video album only if nothing but videos is in it. */
   const albumType = (a, photos) => { if (a.type) return a.type; const inside = photos.filter((p) => p.album === a.id); return inside.length && inside.every((p) => typeOf(p) === 'videos') ? 'videos' : 'photos'; };
   const findAlbum = async (id) => { const a = await store.get('ALBUM', r.id(id)); if (!a) throw new Bad('That album is not there any more. Please refresh the page'); return { ...a, type: a.type ?? albumType(a, await store.list('PHOTO')) }; };
+  /** A pasted link is either a YouTube or a Facebook video. */
+  const videoLink = async (link) => {
+    if (/facebook\.com|fb\.(watch|com)/i.test(link)) return { youtube: '', facebook: await facebookLink(link, get) };
+    try { return { youtube: r.youtube(link), facebook: '' }; } catch { throw new Bad('That is not the link of a YouTube or Facebook video'); }
+  };
   const albumFor = async (id, p) => { if (!id) return ''; const a = await findAlbum(id); if (a.year !== p.year) throw new Bad('That album belongs to another year'); if (a.type !== typeOf(p)) throw new Bad(a.type === 'videos' ? 'That album is for videos' : 'That album is for photos'); return a.id; };
 
   // A drama with a 2028 date starts the 2028 festival by itself.
@@ -286,16 +291,16 @@ ${message}
     'DELETE /admin/shows/:id': async ({ id }) => { await store.del('SHOW', r.id(id)); return { ok: true }; },
 
     'POST /admin/photos': async ({ body }) => {
-      const id = randomUUID(); const src = r.image(body.src); const video = r.youtube(body.video); const file = r.videoFile(body.file); // src is the still picture of an uploaded video
-      if (video ? src || file : !src) throw new Bad('Add a photo, a video or a YouTube link');
-      const year = r.year(body.year); const p = { id, year, album: await albumFor(body.album, { year, video, file }), src, video, ...(file && { file }), captionBn: r.text(body.captionBn, 2000, 'Description (Bangla)'), captionEn: r.text(body.captionEn, 2000, 'Description (English)'), order: now() };
+      const id = randomUUID(); const src = r.image(body.src); const { youtube: video, facebook } = await videoLink(r.text(body.video, 500, 'Link')); const file = r.videoFile(body.file); // src is the still picture of a video, or the photo itself
+      if (video || facebook ? src || file : !src) throw new Bad('Add a photo, a video or a link');
+      const year = r.year(body.year); const p = { id, year, album: await albumFor(body.album, { year, video, file, facebook }), src, video, ...(file && { file }), ...(facebook && { facebook }), captionBn: r.text(body.captionBn, 2000, 'Description (Bangla)'), captionEn: r.text(body.captionEn, 2000, 'Description (English)'), order: now() };
       await store.put({ pk: 'PHOTO', sk: id, ...p }); return p;
     },
     'PUT /admin/photos/:id': async ({ id, body }) => {
       const p = await store.get('PHOTO', r.id(id)); if (!p) throw new Bad('Not found', 404);
       p.captionBn = r.text(body.captionBn, 2000, 'Description (Bangla)'); p.captionEn = r.text(body.captionEn, 2000, 'Description (English)');
-      if ('album' in body) p.album = await albumFor(body.album, p);
-      await store.put(p); return strip(p);
+      if ('album' in body) p.album = await albumFor(body.album, p); const old = p.src; if (p.facebook && 'src' in body) p.src = r.image(body.src); // Facebook gives no picture, so admins can choose one
+      await store.put(p); if (old && old !== p.src && old.startsWith('/media/')) await media.remove(old); return strip(p);
     },
     'POST /admin/photos/move': async ({ body }) => {
       if (!Array.isArray(body.ids) || !body.ids.length || body.ids.length > 1000) throw new Bad('Tick the photos or videos first'); const ids = [...new Set(body.ids.map(r.id))]; let moved = 0;
@@ -314,7 +319,7 @@ ${message}
       const f = { id: old?.id ?? randomUUID(), titleBn: r.text(body.titleBn, 120, 'Title (Bangla)'), titleEn: r.text(body.titleEn, 120, 'Title (English)'), noteBn: r.text(body.noteBn, 4000, 'Description (Bangla)'), noteEn: r.text(body.noteEn, 4000, 'Description (English)'), youtube: '', facebook: '', file: r.videoFile(body.file), cover: r.image(body.cover), order: old?.order ?? now() };
       if (!f.titleBn && !f.titleEn) throw new Bad('Please type a title'); const link = r.text(body.link, 500, 'Link');
       if (link && f.file) throw new Bad('Use either a link or an uploaded video, not both'); if (!link && !f.file) throw new Bad('Add a YouTube link, a Facebook link or a video');
-      if (link) { if (/facebook\.com|fb\.(watch|com)/i.test(link)) f.facebook = await facebookLink(link, get); else { try { f.youtube = r.youtube(link); } catch { throw new Bad('That is not the link of a YouTube or Facebook video'); } } }
+      if (link) Object.assign(f, await videoLink(link));
       await store.put({ pk: 'FILM', sk: f.id, ...f }); for (const k of ['file', 'cover']) if (old?.[k] !== f[k] && old?.[k]?.startsWith('/media/')) await media.remove(old[k]); return f;
     },
     'DELETE /admin/films/:id': async ({ id }) => { const f = await store.get('FILM', r.id(id)); await store.del('FILM', id); for (const x of [f?.file, f?.cover]) if (x?.startsWith('/media/')) await media.remove(x); return { ok: true }; },
