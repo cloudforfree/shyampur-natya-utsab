@@ -28,7 +28,7 @@ const brand = () => t('শ্যামপুর নাট্য উৎসব', '
 /* ---- menu: on a phone Home, Archive, Tickets; on wider screens whatever fits; the rest goes in the ☰ ---- */
 const MENU = () => [
   { to: '/', label: t('হোম', 'Home') }, { to: '/archive', label: t('নাট্যপঞ্জি', 'Archive'), years: true }, { to: '/tickets', label: t('টিকিট', 'Tickets'), links: [['/tickets', t('টিকিট বুক করুন', 'Book ticket')], ['/etiquette', t('হলের নিয়ম', 'Hall etiquette')]] },
-  { to: '/gallery', label: t('গ্যালারি', 'Gallery'), years: true }, { to: '/journey', label: t('পথচলা', 'Journey') }, { to: '/vision', label: t('ভাবনা', 'Vision') },
+  { to: '/gallery', label: t('গ্যালারি', 'Gallery'), years: true }, { to: '/collections', label: t('আমাদের সংগ্রহ', 'Our Collections') }, { to: '/journey', label: t('পথচলা', 'Journey') }, { to: '/vision', label: t('ভাবনা', 'Vision') },
   { to: '/team', label: t('আমাদের দল', 'Our team') }, { to: '/support', label: t('সহায়তা', 'Support') }, { to: '/contact', label: t('যোগাযোগ', 'Contact us') }];
 const isHere = (to) => (to === '/' ? location.pathname === '/' : location.pathname.startsWith(to));
 const under = (m) => m.links ?? (m.years && app.data.years.map((y) => [`${m.to}/${y.year}`, num(y.year)]));
@@ -118,9 +118,23 @@ const askButton = (s, cls) => canAsk(s) && html`<button class="btn ${cls}" data-
 const card = (s) => html`<div class="show"><a href="/show/${s.id}">${poster(s)}<span class="t"><b translate="no">${say(s, 'title')}</b><span class="dim" translate="no">${say(s, 'group')}</span><span class="gold">${day(s.startsAt)}<br>${time(s.startsAt)}</span></span></a>${askButton(s, 'sm')}</div>`;
 const isFilm = (p) => !!(p.video || p.file);
 /** Photos first, then videos, each under its own heading. A part with nothing in it is left out. */
-const inTwo = (list, draw) => [[t('ছবি', 'Photos'), list.filter((p) => !isFilm(p))], [t('ভিডিও', 'Videos'), list.filter(isFilm)]].filter(([, part]) => part.length).map(([name, part]) => html`<section class="stack"><h2>${name}</h2>${draw(part)}</section>`);
 const short = (p) => say(p, 'caption').slice(0, 120);
 const film = (p) => html`<video class="film" controls playsinline preload="none" poster="${p.src}" src="${p.file}" aria-label="${short(p) || t('উৎসবের ভিডিও', 'Festival video')}"></video>`;
+/* The gallery: photo albums and video albums of a year. What is in no album, or in one that was removed, is in "All other". */
+let kind = 'all'; const unfolded = {}; const PART = 24;
+const albumsOf = (year, type) => {
+  const list = app.data.photos.filter((p) => p.year === year && isFilm(p) === (type === 'videos')); const named = (app.data.albums ?? []).filter((a) => a.year === year && a.type === type);
+  return [...named.map((a) => ({ id: a.id, type, name: say(a, 'name'), list: list.filter((p) => p.album === a.id) })), { id: `other-${type}`, type, name: t('অন্যান্য', 'All other'), list: list.filter((p) => !named.some((a) => a.id === p.album)) }];
+};
+const albumOf = (p) => albumsOf(p.year, isFilm(p) ? 'videos' : 'photos').find((a) => a.list.includes(p));
+const still = (p) => p.src || `https://i.ytimg.com/vi/${p.video}/hqdefault.jpg`;
+const kindPicker = () => html`<label class="field"><span>${t('কী দেখবেন', 'Show')}</span><select data-kind>${[['all', t('সব', 'All')], ['photos', t('ছবি', 'Photos')], ['videos', t('ভিডিও', 'Videos')]].map(([k, l]) => html`<option value="${k}" ${k === kind ? raw('selected') : ''}>${l}</option>`)}</select></label>`;
+const howMany = (list) => { const v = list.filter(isFilm).length; const p = list.length - v; return [p && (lang.now === 'bn' ? `${num(p)}টি ছবি` : `${p} ${p === 1 ? 'photo' : 'photos'}`), v && (lang.now === 'bn' ? `${num(v)}টি ভিডিও` : `${v} ${v === 1 ? 'video' : 'videos'}`)].filter(Boolean).join(', '); };
+/** A film in Our Collections. YouTube and Facebook load only when someone presses play, and play inside this page. */
+const reel = (f) => {
+  const title = say(f, 'title'); if (f.file) return html`<video class="film" controls playsinline preload="none" poster="${f.cover}" src="${f.file}" aria-label="${title}"></video>`;
+  return html`<button class="video" ${f.youtube ? raw(`data-video="${f.youtube}"`) : html`data-fb="${f.facebook}"`} aria-label="${t('ভিডিও চালান', 'Play video')}: ${title}">${(f.cover || f.youtube) ? html`<img src="${f.cover || `https://i.ytimg.com/vi/${f.youtube}/hqdefault.jpg`}" alt="" loading="lazy">` : html`<span class="blank" translate="no">${title}</span>`}${play}</button>`;
+};
 const video = (id, title, cover) => html`<button class="video" data-video="${id}" aria-label="${t('ভিডিও চালান', 'Play video')}: ${title}"><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" loading="lazy" data-cover="${cover ?? ''}">${play}</button>`;
 const byDay = (shows) => Object.entries(Object.groupBy ? Object.groupBy(shows, (s) => s.startsAt.slice(0, 10)) : shows.reduce((o, s) => ({ ...o, [s.startsAt.slice(0, 10)]: [...(o[s.startsAt.slice(0, 10)] ?? []), s] }), {}));
 const paras = (s) => s && html`<p class="soft pre">${s}</p>`;
@@ -216,12 +230,23 @@ const views = {
   },
   photo(id) {
     const p = app.data.photos.find((x) => x.id === id); if (!p) return views.missing();
-    return html`<div class="wide stack"><a href="/gallery/${p.year}">← ${t('গ্যালারি', 'Gallery')} ${num(p.year)}</a><h1>${t('উৎসব', 'Festival')} ${num(p.year)}</h1>${p.video ? video(p.video, short(p)) : p.file ? film(p) : html`<img class="poster" src="${p.src}" alt="${short(p)}">`}${say(p, 'caption') && html`<p class="pre soft">${say(p, 'caption')}</p>`}${talk(`photo-${p.id}`)}</div>`;
+    return html`<div class="wide stack"><a href="/gallery/${p.year}/${albumOf(p).id}">← ${albumOf(p).name}, ${num(p.year)}</a><h1>${t('উৎসব', 'Festival')} ${num(p.year)}</h1>${p.video ? video(p.video, short(p)) : p.file ? film(p) : html`<img class="poster" src="${p.src}" alt="${short(p)}">`}${say(p, 'caption') && html`<p class="pre soft">${say(p, 'caption')}</p>`}${talk(`photo-${p.id}`)}</div>`;
   },
-  gallery(y) {
-    const { photos, years } = app.data; const year = pickYear(y, years.find((x) => photos.some((p) => p.year === x.year))?.year); if (!year) return soon(); const list = photos.filter((p) => p.year === year.year);
-    return html`<div class="stack"><div class="stack s"><h1>${t('গ্যালারি', 'Gallery')}</h1><p class="soft">${t('মঞ্চ, মহড়া আর দর্শকের মুহূর্ত, বছর ধরে সাজানো।', 'Moments from the stage, rehearsals and audience, year by year.')}</p></div><div class="narrow" style="margin:0">${yearPicker('/gallery', year.year)}</div><h2>${t('উৎসব', 'Festival')} ${num(year.year)}</h2>${paras(say(year, 'about'))}
-    ${list.length ? inTwo(list, (part) => html`<div class="photos">${part.map((p) => html`<figure>${p.video ? video(p.video, short(p)) : p.file ? film(p) : html`<a href="/photo/${p.id}"><img src="${p.src}" alt="${short(p) || t('উৎসবের ছবি', 'Festival photo')}" loading="lazy"></a>`}${say(p, 'caption') && html`<figcaption>${say(p, 'caption')}</figcaption>`}<div class="row under">${likeButton(`photo-${p.id}`)}<a href="/photo/${p.id}">${t('মন্তব্য', 'Comments')} (${num(app.data.likes[`photo-${p.id}`]?.comments ?? 0)})</a></div></figure>`)}</div>`) : soon()}</div>`;
+  gallery(y, open) {
+    const { photos, years } = app.data; const year = pickYear(y, years.find((x) => photos.some((p) => p.year === x.year))?.year); if (!year) return soon(); const figure = (p) => html`<figure>${p.video ? video(p.video, short(p)) : p.file ? film(p) : html`<a href="/photo/${p.id}"><img src="${p.src}" alt="${short(p) || t('উৎসবের ছবি', 'Festival photo')}" loading="lazy"></a>`}${say(p, 'caption') && html`<figcaption>${say(p, 'caption')}</figcaption>`}<div class="row under">${likeButton(`photo-${p.id}`)}<a href="/photo/${p.id}">${t('মন্তব্য', 'Comments')} (${num(app.data.likes[`photo-${p.id}`]?.comments ?? 0)})</a></div></figure>`;
+    const none = html`<p class="notice">${kind === 'photos' ? t('এখানে কোনো ছবি নেই।', 'No photos here.') : t('এখানে কোনো ভিডিও নেই।', 'No videos here.')}</p>`;
+    if (open) {
+      const a = [...albumsOf(year.year, 'photos'), ...albumsOf(year.year, 'videos')].find((x) => x.id === open); if (!a) return views.missing(); const list = a.list.slice(0, unfolded[location.pathname] ?? PART); const rest = a.list.length - list.length;
+      return html`<div class="stack"><a href="/gallery/${year.year}">← ${t('গ্যালারি', 'Gallery')} ${num(year.year)}</a><div class="stack s"><h1>${a.name}</h1><p class="dim">${howMany(a.list) || (a.type === 'videos' ? t('ভিডিও অ্যালবাম', 'Video album') : t('ছবির অ্যালবাম', 'Photo album'))}</p></div>${list.length ? html`<div class="photos">${list.map(figure)}</div>` : soon()}${rest > 0 && html`<button class="btn line" data-unfold>${t('আরও দেখুন', 'Show more')} (${num(rest)})</button>`}</div>`;
+    }
+    const parts = [['photos', t('ছবির অ্যালবাম', 'Photo albums')], ['videos', t('ভিডিও অ্যালবাম', 'Video albums')]].filter(([k]) => kind === 'all' || kind === k).map(([k, name]) => [name, albumsOf(year.year, k).filter((a) => a.list.length)]).filter(([, albums]) => albums.length);
+    return html`<div class="stack"><div class="stack s"><h1>${t('গ্যালারি', 'Gallery')}</h1><p class="soft">${t('মঞ্চ, মহড়া আর দর্শকের মুহূর্ত, বছর ধরে সাজানো।', 'Moments from the stage, rehearsals and audience, year by year.')}</p></div><div class="row end picks">${yearPicker('/gallery', year.year)}${kindPicker()}</div><h2>${t('উৎসব', 'Festival')} ${num(year.year)}</h2>${paras(say(year, 'about'))}
+    ${parts.length ? parts.map(([name, albums]) => html`<section class="stack"><h2>${name}</h2><div class="albums">${albums.map((a) => html`<a class="album" href="/gallery/${year.year}/${a.id}"><span class="pic"><img src="${still(a.list[0])}" alt="" loading="lazy">${a.type === 'videos' && play}</span><b>${a.name}</b><span class="dim">${howMany(a.list)}</span></a>`)}</div></section>`) : photos.some((p) => p.year === year.year) ? none : soon()}</div>`;
+  },
+  collections(id) {
+    const films = app.data.films ?? [];
+    if (id) { const f = films.find((x) => x.id === id); if (!f) return views.missing(); return html`<div class="wide stack"><a href="/collections">← ${t('আমাদের সংগ্রহ', 'Our Collections')}</a><h1 translate="no">${say(f, 'title')}</h1>${reel(f)}${paras(say(f, 'note'))}</div>`; }
+    return html`<div class="stack"><div class="stack s"><h1>${t('আমাদের সংগ্রহ', 'Our Collections')}</h1><p class="soft">${t('রেকর্ড করা নাটক ও চলচ্চিত্র, এখানেই দেখুন।', 'Recorded plays and films to watch right here.')}</p></div>${films.length ? html`<div class="films">${films.map((f) => html`<figure>${reel(f)}<h3><a href="/collections/${f.id}" translate="no">${say(f, 'title')}</a></h3>${say(f, 'note') && html`<figcaption>${say(f, 'note')}</figcaption>`}</figure>`)}</div>` : soon()}</div>`;
   },
   journey() {
     const p = app.data.pages.about; const years = [...app.data.years].reverse().filter((y) => say(y, 'about') || app.data.shows.some((s) => s.year === y.year));
@@ -277,15 +302,15 @@ export const postName = (posts, id) => (POSTS[id] ? t(...POSTS[id]) : say(posts.
 
 /* ---- moving around ---- */
 export const render = async ({ keepScroll = false } = {}) => {
-  const [, name = '', arg] = location.pathname.split('/').map(decodeURIComponent); document.title = brand();
+  const [, name = '', arg, sub] = location.pathname.split('/').map(decodeURIComponent); document.title = brand();
   $('dialog')?.close(); document.documentElement.lang = lang.now; step = {}; header(); footer(); paintSong();
   if (name === 'admin') { if (!app.me) return go('/login', true); if (!app.me.admin) return go('/account', true); if (!$('.admin', page)) page.innerHTML = html`<p>Loading…</p>`; const admin = await import('./admin.js').catch(() => null); return !admin ? sorry() : admin.openAdmin(page, arg || 'overview'); }
   if (name === 'account' && !app.me) return go('/login', true);
   if (['login', 'signup'].includes(name) && app.me) return go(door()[0], true);
   if (name === 'account') await reloadMe();
   if (name === 'account' && !app.me) return go('/login', true);
-  const view = { '': 'home', show: 'show', tickets: 'tickets', archive: 'archive', gallery: 'gallery', journey: 'journey', vision: 'vision', team: 'team', support: 'support', contact: 'contact', login: 'login', signup: 'signup', account: 'account', photo: 'photo', etiquette: 'etiquette' }[name] ?? 'missing';
-  page.innerHTML = ['privacy', 'terms'].includes(name) ? views.legal(name) : views[view](arg); if (!keepScroll) scrollTo(0, 0); fitNames(); typeTitle(keepScroll); paintSong();
+  const view = { '': 'home', show: 'show', tickets: 'tickets', archive: 'archive', gallery: 'gallery', collections: 'collections', journey: 'journey', vision: 'vision', team: 'team', support: 'support', contact: 'contact', login: 'login', signup: 'signup', account: 'account', photo: 'photo', etiquette: 'etiquette' }[name] ?? 'missing';
+  page.innerHTML = ['privacy', 'terms'].includes(name) ? views.legal(name) : views[view](arg, sub); if (!keepScroll) scrollTo(0, 0); fitNames(); typeTitle(keepScroll); paintSong();
   fillTalk(); return undefined;
 };
 export const go = (path, replace) => { history[replace ? 'replaceState' : 'pushState']({}, '', path); return render(); };
@@ -308,6 +333,8 @@ document.addEventListener('click', (e) => {
   if (!at('nav.menu, .looks') || at('nav.menu a')) closeMenus();
   if (at('[data-lang]')) { lang.set(lang.now === 'bn' ? 'en' : 'bn'); render({ keepScroll: true }); return; }
   if (at('[data-song]') || at('#mini')) { if (song.paused) playSong(); else stopSong(); return; }
+  if (at('[data-unfold]')) { unfolded[location.pathname] = (unfolded[location.pathname] ?? PART) + PART; render(true); return; }
+  if ((el = at('[data-fb]'))) { stopSong(); const d = document.createElement('div'); d.className = `video ${el.dataset.fb.includes('/reel/') ? 'tall' : ''}`; d.innerHTML = html`<iframe src="https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(el.dataset.fb)}&show_text=false&autoplay=true" title="${el.getAttribute('aria-label')}" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>`; el.replaceWith(d); return; }
   if ((el = at('[data-video]'))) { stopSong(); const f = document.createElement('div'); f.className = 'video'; f.innerHTML = html`<iframe src="https://www.youtube-nocookie.com/embed/${el.dataset.video}?autoplay=1" title="${el.getAttribute('aria-label')}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>`; el.replaceWith(f); return; }
   if ((el = at('[data-askfor]'))) { openAsk(el.dataset.askfor); return; }
   if ((el = at('dialog')) && (at('[data-close]') || e.target === el || (at('a') && !at('.tell')))) el.close();
@@ -324,7 +351,7 @@ document.addEventListener('click', (e) => {
   el = at('a[href^="/"]'); if (el && !el.target && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.button === 0) { e.preventDefault(); go(el.getAttribute('href')).then(() => page.focus({ preventScroll: true })); }
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { const b = $('[data-open][aria-expanded=true]'); closeMenus(); b?.focus(); } });
-document.addEventListener('change', (e) => { if (e.target.dataset.year) go(`${e.target.dataset.year}/${e.target.value}`); });
+document.addEventListener('change', (e) => { if ('kind' in e.target.dataset) { kind = e.target.value; render(true); } if (e.target.dataset.year) go(`${e.target.dataset.year}/${e.target.value}`); });
 document.addEventListener('error', (e) => { const c = e.target.dataset?.cover; if (c) { e.target.dataset.cover = ''; e.target.src = c; } }, true);
 
 const fail = (form, text) => { const p = $('.error', form); p.textContent = text; p.hidden = false; };

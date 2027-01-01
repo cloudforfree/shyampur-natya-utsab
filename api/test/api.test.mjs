@@ -7,9 +7,9 @@ import { cognitoAuth } from '../src/auth.mjs';
 import * as rules from '../src/rules.mjs';
 
 const before = Date.parse('2027-01-05T12:00:00+05:30');
-const make = ({ environment = 'live', at = before } = {}) => {
+const make = ({ environment = 'live', at = before, get } = {}) => {
   const clock = { at }; const store = memoryStore(); const calls = []; const mails = [];
-  const app = createApp({ store, now: () => clock.at, config: { environment, region: 'x', clientId: 'c' },
+  const app = createApp({ store, get, now: () => clock.at, config: { environment, region: 'x', clientId: 'c' },
     auth: async (h) => ({ 'a': { id: 'A', name: '', email: 'a@x.in', admin: true }, 's': { id: 'S', name: '', email: 's@x.in', admin: true, superadmin: true }, 'u': { id: 'U', name: 'রীতা', email: 'u@x.in', admin: false }, 'v': { id: 'V', name: 'V', email: 'v@x.in', admin: false } })[h] ?? null,
     media: { place: async (...a) => { calls.push(['place', ...a]); return 'https://put'; }, save: async (...a) => calls.push(a), remove: async (p) => calls.push(['remove', p]) },
     people: { list: async () => [], invite: async (e) => calls.push(['invite', e]), remove: async (e) => calls.push(['gone', e]) },
@@ -61,7 +61,7 @@ test('test site is open to visitors, but its admin area is not', async () => {
 });
 test('every admin route needs an admin', async () => {
   const { call } = make();
-  for (const x of ['GET /admin/me', 'GET /admin/test-site', 'PUT /admin/settings', 'POST /admin/posts', 'PUT /admin/test-site', 'PUT /admin/pages/home', 'PUT /admin/years/2028', 'POST /admin/shows', 'PUT /admin/shows/a', 'DELETE /admin/shows/a', 'POST /admin/photos', 'DELETE /admin/photos/a', 'PUT /admin/team/new', 'POST /admin/team/a/up', 'DELETE /admin/team/a', 'POST /admin/upload', 'POST /admin/upload/video', 'POST /admin/upload/song', 'PUT /admin/years/2027/song', 'POST /admin/phones', 'POST /admin/phones/remove', 'DELETE /admin/requests/a', 'GET /admin/requests', 'GET /admin/offers', 'GET /admin/people', 'POST /admin/people', 'POST /admin/people/remove', 'GET /admin/notify', 'POST /admin/notify', 'POST /admin/notify/confirm', 'POST /admin/notify/remove', 'PUT /admin/shows/a/requests', 'PUT /admin/years/2027/sponsor', 'GET /admin/comments', 'PUT /admin/comments/a', 'DELETE /admin/comments/a'])
+  for (const x of ['GET /admin/me', 'GET /admin/test-site', 'PUT /admin/settings', 'POST /admin/posts', 'PUT /admin/test-site', 'PUT /admin/pages/home', 'PUT /admin/years/2028', 'POST /admin/shows', 'PUT /admin/shows/a', 'DELETE /admin/shows/a', 'POST /admin/photos', 'DELETE /admin/photos/a', 'PUT /admin/team/new', 'POST /admin/team/a/up', 'DELETE /admin/team/a', 'POST /admin/upload', 'POST /admin/upload/video', 'POST /admin/upload/song', 'POST /admin/photos/move', 'PUT /admin/albums/new', 'DELETE /admin/albums/a', 'PUT /admin/films/new', 'DELETE /admin/films/a', 'PUT /admin/years/2027/song', 'POST /admin/phones', 'POST /admin/phones/remove', 'DELETE /admin/requests/a', 'GET /admin/requests', 'GET /admin/offers', 'GET /admin/people', 'POST /admin/people', 'POST /admin/people/remove', 'GET /admin/notify', 'POST /admin/notify', 'POST /admin/notify/confirm', 'POST /admin/notify/remove', 'PUT /admin/shows/a/requests', 'PUT /admin/years/2027/sponsor', 'GET /admin/comments', 'PUT /admin/comments/a', 'DELETE /admin/comments/a'])
     for (const who of [undefined, 'u']) assert.equal((await call(x, x.startsWith('GET') ? null : {}, who)).status, 401, x);
 });
 test('only the super admin manages admins', async () => {
@@ -247,6 +247,36 @@ test('theme song for each year', async () => {
   for (const [k, n] of [['audio/ogg', 5], ['video/mp4', 5], ['audio/mpeg', 0], ['audio/mpeg', 21 * 1024 * 1024]]) assert.equal((await up(k, n)).status, 400);
   assert.equal((await set('2027', file)).status, 200); assert.equal(await song('2027'), file); for (const v of ['https://x/y.mp3', '/media/a.mp3', '/assets/app.js']) assert.equal((await set('2027', v)).status, 400);
   await call('PUT /admin/years/2027', { aboutBn: 'x' }, 'a'); assert.equal((await call('GET /admin/years', null, 'a')).body[0].song, file); await set('2027', ''); assert.equal(await song('2027'), ''); assert.deepEqual(calls.at(-1), ['remove', file]); assert.equal((await set('2031', '')).status, 404);
+});
+test('albums: old photos stay, and nothing is lost when an album goes', async () => {
+  const { call, store } = make(); const site = async () => (await call('GET /site')).body;
+  await store.put({ pk: 'PHOTO', sk: 'old', id: 'old', year: '2026', src: '/media/o.jpg', video: '', captionBn: 'আগের', captionEn: '', order: 1 }); // saved before there were albums
+  const a = (await call('PUT /admin/albums/new', { year: '2026', type: 'photos', nameEn: 'Rehearsal' }, 'a')).body; const b = (await call('PUT /admin/albums/new', { year: '2027', type: 'photos', nameBn: 'মঞ্চ' }, 'a')).body; assert.equal((await call('PUT /admin/albums/new', { year: '2026', type: 'photos' }, 'a')).status, 400);
+  const p = (await call('POST /admin/photos', { year: '2026', src: '/media/a.jpg', album: a.id }, 'a')).body; assert.equal(p.album, a.id); assert.equal((await call('POST /admin/photos', { year: '2026', src: '/media/a.jpg', album: b.id }, 'a')).status, 400);
+  assert.equal((await site()).photos.find((x) => x.id === 'old').captionBn, 'আগের'); assert.equal((await call('POST /admin/photos/move', { ids: ['old', 'gone'], album: a.id }, 'a')).body.moved, 1); assert.equal((await call('POST /admin/photos/move', { ids: ['old'], album: b.id }, 'a')).body.moved, 0);
+  await call('PUT /admin/photos/old', { captionBn: 'নতুন' }, 'a'); assert.equal((await site()).photos.find((x) => x.id === 'old').album, a.id); await call('PUT /admin/photos/old', { captionBn: 'নতুন', album: '' }, 'a'); assert.equal((await site()).photos.find((x) => x.id === 'old').album, '');
+  assert.equal((await call(`PUT /admin/albums/${a.id}`, { nameEn: 'Backstage', year: '2027' }, 'a')).body.year, '2026'); await call(`DELETE /admin/albums/${a.id}`, null, 'a'); const s = await site(); assert.equal(s.photos.length, 2); assert.deepEqual(s.albums.map((x) => x.id), [b.id]);
+  for (const ids of [[], 'x', Array(1001).fill('a')]) assert.equal((await call('POST /admin/photos/move', { ids }, 'a')).status, 400);
+});
+test('photo albums and video albums are apart', async () => {
+  const { call, store } = make(); const site = async () => (await call('GET /site')).body; const album = (type, x) => call('PUT /admin/albums/new', { year: '2026', type, nameEn: 'N', ...x }, 'a'); const add = (x) => call('POST /admin/photos', { year: '2026', ...x }, 'a');
+  assert.equal((await album('both')).status, 400); const [p, v] = [(await album('photos')).body, (await album('videos')).body]; assert.equal((await call(`PUT /admin/albums/${v.id}`, { nameEn: 'M', type: 'photos' }, 'a')).body.type, 'videos');
+  const pic = (await add({ src: '/media/a.jpg', album: p.id })).body; const clip = (await add({ video: 'https://youtu.be/abcdefghijk', album: v.id })).body; assert.equal((await add({ src: '/media/a.jpg', album: v.id })).status, 400); assert.equal((await add({ video: 'https://youtu.be/abcdefghijk', album: p.id })).status, 400);
+  assert.equal((await call('POST /admin/photos/move', { ids: [pic.id, clip.id], album: v.id }, 'a')).body.moved, 1); assert.equal((await site()).photos.find((x) => x.id === pic.id).album, p.id); await call(`DELETE /admin/albums/${v.id}`, null, 'a'); assert.equal((await site()).photos.length, 2);
+  // albums made before there were two types
+  for (const id of ['old1', 'old2', 'old3']) await store.put({ pk: 'ALBUM', sk: id, id, year: '2026', nameBn: '', nameEn: id, order: 1 }); await store.put({ pk: 'PHOTO', sk: 'x1', id: 'x1', year: '2026', src: '', video: 'abcdefghijk', album: 'old2', order: 1 }); await store.put({ pk: 'PHOTO', sk: 'x2', id: 'x2', year: '2026', src: '/media/b.jpg', video: '', album: 'old3', order: 1 }); await store.put({ pk: 'PHOTO', sk: 'x3', id: 'x3', year: '2026', src: '', video: 'abcdefghijk', album: 'old3', order: 1 });
+  const type = async (id) => (await site()).albums.find((a) => a.id === id).type; assert.deepEqual([await type('old1'), await type('old2'), await type('old3')], ['photos', 'videos', 'photos']); assert.equal((await call('PUT /admin/albums/old2', { nameEn: 'Z' }, 'a')).body.type, 'videos');
+});
+test('Our Collections', async () => {
+  const hops = { 'https://fb.watch/abc/': 'https://www.facebook.com/share/v/xyz/', 'https://www.facebook.com/share/v/xyz/': '/festival/videos/123456/?mibextid=1', 'https://www.facebook.com/share/r/bad/': 'https://evil.com/festival/videos/1' }; const asked = [];
+  const { call, calls } = make({ get: async (u) => { asked.push(u); return { headers: { get: () => hops[u] ?? null } }; } }); const save = (x, id = 'new') => call(`PUT /admin/films/${id}`, { titleEn: 'Play', ...x }, 'a');
+  for (const [link, want] of [['https://www.facebook.com/festival/videos/some-title/123456/?x=1', 'https://www.facebook.com/festival/videos/123456/'], ['https://m.facebook.com/watch/?v=99&ref=x', 'https://www.facebook.com/watch/?v=99'], ['facebook.com/reel/77', 'https://www.facebook.com/reel/77'], ['https://fb.watch/abc/', 'https://www.facebook.com/festival/videos/123456/']]) assert.equal((await save({ link })).body.facebook, want, link);
+  assert.equal((await save({ link: 'https://youtu.be/abcdefghijk?t=3' })).body.youtube, 'abcdefghijk'); const before = asked.length;
+  for (const link of ['https://www.facebook.com/festival', 'https://facebook.com.evil.com/a/videos/1', 'https://evil.com/?u=facebook.com', 'https://vimeo.com/1', 'javascript:alert(1)', 'http://169.254.169.254/facebook.com']) assert.equal((await save({ link })).status, 400, link); assert.equal(asked.length, before); assert.equal((await save({ link: 'https://www.facebook.com/share/r/bad' })).status, 400); assert.ok(asked.every((u) => /^https:\/\/(fb\.watch|www\.facebook\.com)\//.test(u)));
+  const v = (await call('POST /admin/upload/video', { type: 'video/mp4', size: 15e8, film: true }, 'a')).body; assert.match(v.file, /mp4$/); assert.equal((await call('POST /admin/upload/video', { type: 'video/mp4', size: 15e8 }, 'a')).status, 400); assert.equal((await call('POST /admin/upload/video', { type: 'video/mp4', size: 3e9, film: true }, 'a')).status, 400);
+  for (const x of [{}, { titleEn: '', file: v.file }, { file: v.file, link: 'https://youtu.be/abcdefghijk' }, { file: 'https://x/y.mp4' }]) assert.equal((await save(x)).status, 400);
+  const f = (await save({ file: v.file, cover: '/media/c.jpg' })).body; assert.equal((await call('GET /site')).body.films.find((x) => x.id === f.id).file, v.file); await save({ link: 'https://youtu.be/abcdefghijk', cover: '/media/c.jpg' }, f.id); assert.deepEqual(calls.filter((c) => c[0] === 'remove'), [['remove', v.file]]);
+  await call(`DELETE /admin/films/${f.id}`, null, 'a'); assert.deepEqual(calls.at(-1), ['remove', '/media/c.jpg']); assert.ok(!(await call('GET /site')).body.films.some((x) => x.id === f.id));
 });
 test('admins choose the mobiles that visitors can WhatsApp', async () => {
   const { call } = make(); const add = (phone, name = 'A') => call('POST /admin/phones', { name, phone }, 'a'); const seen = async () => (await call('GET /site')).body.settings.phones ?? []; assert.deepEqual(await seen(), []);
